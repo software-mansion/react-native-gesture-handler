@@ -127,9 +127,7 @@ export default class TapGestureHandler extends GestureHandler {
 
     this.trySettingPosition(event);
 
-    this.startX = event.x;
-    this.startY = event.y;
-
+    // Keep the start of the first tap, later taps are measured from it.
     this.lastX = event.x;
     this.lastY = event.y;
 
