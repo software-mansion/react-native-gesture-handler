@@ -48,7 +48,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   NSHashTable<RNRootViewGestureRecognizer *> *_rootViewGestureRecognizers;
   NSMutableDictionary<NSNumber *, NSNumber *> *_attachRetryCounter;
   NSMutableSet *_droppedHandlers;
-  NSMutableDictionary<NSNumber *, RNGestureHandler *> *_handlersBoundByViewTag;
+  NSMutableDictionary<NSNumber *, NSNumber *> *_viewTagsOfBoundHandlers;
   RCTModuleRegistry *_moduleRegistry;
   RCTViewRegistry *_viewRegistry;
   id<RCTEventDispatcherProtocol> _eventDispatcher;
@@ -77,7 +77,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   _rootViewGestureRecognizers = [NSHashTable hashTableWithOptions:NSPointerFunctionsWeakMemory];
   _attachRetryCounter = [[NSMutableDictionary alloc] init];
   _droppedHandlers = [NSMutableSet set];
-  _handlersBoundByViewTag = [NSMutableDictionary new];
+  _viewTagsOfBoundHandlers = [NSMutableDictionary new];
 }
 
 - (void)createGestureHandler:(NSString *)handlerName tag:(NSNumber *)handlerTag config:(NSDictionary *)config
@@ -210,11 +210,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
 
   [_registry attachHandlerWithTag:handlerTag toView:view withActionType:actionType withHostDetector:hostDetector];
   handler.taggedView = taggedView;
-  if ([handler usesNativeOrVirtualDetector]) {
-    [_handlersBoundByViewTag removeObjectForKey:handlerTag];
-  } else {
-    _handlersBoundByViewTag[handlerTag] = handler;
-  }
+  _viewTagsOfBoundHandlers[handlerTag] = [handler usesNativeOrVirtualDetector] ? nil : viewTag;
   [self registerViewWithGestureRecognizerAttachedIfNeeded:view];
 }
 
@@ -224,7 +220,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
                        withHostDetector:(nullable RNGHUIView *)hostDetector
 {
   [_registry attachHandlerWithTag:handlerTag toView:view withActionType:actionType withHostDetector:hostDetector];
-  [_handlersBoundByViewTag removeObjectForKey:handlerTag];
+  [_viewTagsOfBoundHandlers removeObjectForKey:handlerTag];
   [self registerViewWithGestureRecognizerAttachedIfNeeded:view];
 }
 
@@ -250,13 +246,13 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
 {
   [_registry dropHandlerWithTag:handlerTag];
   [_droppedHandlers addObject:handlerTag];
-  [_handlersBoundByViewTag removeObjectForKey:handlerTag];
+  [_viewTagsOfBoundHandlers removeObjectForKey:handlerTag];
 }
 
 - (void)dropAllGestureHandlers
 {
   [_registry dropAllHandlers];
-  [_handlersBoundByViewTag removeAllObjects];
+  [_viewTagsOfBoundHandlers removeAllObjects];
 }
 
 - (id)handlerWithTag:(NSNumber *)handlerTag
@@ -269,23 +265,20 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   // Handlers using the old api are bound to views by tag. On Fabric, the view of an unmounted
   // component (e.g. under display:none) goes to the recycle pool and may be reused by another
   // component, so detach from it and bind again once a view for the tag is mounted.
-  for (RNGestureHandler *handler in _handlersBoundByViewTag.allValues) {
-    RNGHUIView *view = [_viewRegistry viewForReactTag:handler.viewTag];
+  for (NSNumber *handlerTag in _viewTagsOfBoundHandlers.allKeys) {
+    NSNumber *viewTag = _viewTagsOfBoundHandlers[handlerTag];
+    RNGestureHandler *handler = [_registry handlerWithTag:handlerTag];
+    RNGHUIView *view = [_viewRegistry viewForReactTag:viewTag];
     if (view == handler.taggedView) {
       continue;
     }
 
     if (view == nil) {
-      NSNumber *viewTag = handler.viewTag;
       [handler unbindFromView];
-      handler.viewTag = viewTag;
       continue;
     }
 
-    [self maybeBindHandler:handler.tag
-             toViewWithTag:handler.viewTag
-            withActionType:handler.actionType
-          withHostDetector:nil];
+    [self maybeBindHandler:handlerTag toViewWithTag:viewTag withActionType:handler.actionType withHostDetector:nil];
   }
 }
 
