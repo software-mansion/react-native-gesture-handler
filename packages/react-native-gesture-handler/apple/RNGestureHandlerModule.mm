@@ -9,6 +9,7 @@
 
 #import <React/RCTBridge+Private.h>
 #import <React/RCTBridge.h>
+#import <React/RCTSurfacePresenterStub.h>
 #import <React/RCTUtils.h>
 #import <ReactCommon/CallInvoker.h>
 #import <ReactCommon/RCTTurboModule.h>
@@ -28,7 +29,7 @@ using namespace gesturehandler;
 using namespace facebook;
 using namespace react;
 
-@interface RNGestureHandlerModule () <RCTTurboModule, RCTTurboModuleWithJSIBindings>
+@interface RNGestureHandlerModule () <RCTTurboModule, RCTTurboModuleWithJSIBindings, RCTSurfacePresenterObserver>
 
 @end
 
@@ -39,6 +40,7 @@ typedef void (^GestureHandlerOperation)(RNGestureHandlerManager *manager);
   NSMutableArray<GestureHandlerOperation> *_operations;
 
   jsi::Runtime *_rnRuntime;
+  id<RCTSurfacePresenterStub> _surfacePresenter;
   int _moduleId;
   bool _uiRuntimeDecorated;
 }
@@ -66,8 +68,15 @@ RCT_EXPORT_MODULE()
   return YES;
 }
 
+- (void)setSurfacePresenter:(id<RCTSurfacePresenterStub>)surfacePresenter
+{
+  _surfacePresenter = surfacePresenter;
+}
+
 - (void)invalidate
 {
+  [_surfacePresenter removeObserver:self];
+
   RNGestureHandlerManager *handlerManager = [RNGestureHandlerModule handlerManagerForModuleId:_moduleId];
 
   // Clear observations before the entry is nulled - the async drop below keeps the registry
@@ -113,6 +122,12 @@ RCT_EXPORT_MODULE()
   _managers[_moduleId] = [[RNGestureHandlerManager alloc] initWithModuleRegistry:self.moduleRegistry
                                                                     viewRegistry:_viewRegistry_DEPRECATED];
   _operations = [NSMutableArray new];
+  [_surfacePresenter addObserver:self];
+}
+
+- (void)didMountComponentsWithRootTag:(NSInteger)rootTag
+{
+  [[RNGestureHandlerModule handlerManagerForModuleId:_moduleId] reattachHandlersIfNeeded];
 }
 
 - (bool)tryInstallUIRuntimeBindings

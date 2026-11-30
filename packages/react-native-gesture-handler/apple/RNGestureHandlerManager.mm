@@ -48,6 +48,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   NSHashTable<RNRootViewGestureRecognizer *> *_rootViewGestureRecognizers;
   NSMutableDictionary<NSNumber *, NSNumber *> *_attachRetryCounter;
   NSMutableSet *_droppedHandlers;
+  NSMutableDictionary<NSNumber *, RNGestureHandler *> *_handlersBoundByViewTag;
   RCTModuleRegistry *_moduleRegistry;
   RCTViewRegistry *_viewRegistry;
   id<RCTEventDispatcherProtocol> _eventDispatcher;
@@ -76,6 +77,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   _rootViewGestureRecognizers = [NSHashTable hashTableWithOptions:NSPointerFunctionsWeakMemory];
   _attachRetryCounter = [[NSMutableDictionary alloc] init];
   _droppedHandlers = [NSMutableSet set];
+  _handlersBoundByViewTag = [NSMutableDictionary new];
 }
 
 - (void)createGestureHandler:(NSString *)handlerName tag:(NSNumber *)handlerTag config:(NSDictionary *)config
@@ -185,6 +187,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   if (view == nil || view.superview == nil) {
     return;
   }
+  RNGHUIView *taggedView = view;
 
   // I think it should be moved to RNNativeViewHandler, but that would require
   // additional logic for setting contentView.reactTag, this works for now
@@ -206,6 +209,12 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
                            // returned as event.target
 
   [_registry attachHandlerWithTag:handlerTag toView:view withActionType:actionType withHostDetector:hostDetector];
+  handler.taggedView = taggedView;
+  if ([handler usesNativeOrVirtualDetector]) {
+    [_handlersBoundByViewTag removeObjectForKey:handlerTag];
+  } else {
+    _handlersBoundByViewTag[handlerTag] = handler;
+  }
   [self registerViewWithGestureRecognizerAttachedIfNeeded:view];
 }
 
@@ -215,6 +224,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
                        withHostDetector:(nullable RNGHUIView *)hostDetector
 {
   [_registry attachHandlerWithTag:handlerTag toView:view withActionType:actionType withHostDetector:hostDetector];
+  [_handlersBoundByViewTag removeObjectForKey:handlerTag];
   [self registerViewWithGestureRecognizerAttachedIfNeeded:view];
 }
 
@@ -240,11 +250,13 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
 {
   [_registry dropHandlerWithTag:handlerTag];
   [_droppedHandlers addObject:handlerTag];
+  [_handlersBoundByViewTag removeObjectForKey:handlerTag];
 }
 
 - (void)dropAllGestureHandlers
 {
   [_registry dropAllHandlers];
+  [_handlersBoundByViewTag removeAllObjects];
 }
 
 - (id)handlerWithTag:(NSNumber *)handlerTag
@@ -254,23 +266,26 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
 
 - (void)reattachHandlersIfNeeded
 {
-  // Re-bind handlers to their current native views. On Fabric, when a parent view has
-  // display:none and siblings change, the native UIView backing a component may be recycled
-  // and replaced. maybeBindHandler is a no-op if the view is nil or unchanged. This is only
-  // needed for handlers using the old api.
-  NSDictionary *handlers = _registry.handlers;
-
-  @synchronized(handlers) {
-    for (RNGestureHandler *handler in handlers.objectEnumerator) {
-      if (handler.viewTag == nil || [handler usesNativeOrVirtualDetector]) {
-        continue;
-      }
-
-      [self maybeBindHandler:handler.tag
-               toViewWithTag:handler.viewTag
-              withActionType:handler.actionType
-            withHostDetector:nil];
+  // Handlers using the old api are bound to views by tag. On Fabric, the view of an unmounted
+  // component (e.g. under display:none) goes to the recycle pool and may be reused by another
+  // component, so detach from it and bind again once a view for the tag is mounted.
+  for (RNGestureHandler *handler in _handlersBoundByViewTag.allValues) {
+    RNGHUIView *view = [_viewRegistry viewForReactTag:handler.viewTag];
+    if (view == handler.taggedView) {
+      continue;
     }
+
+    if (view == nil) {
+      NSNumber *viewTag = handler.viewTag;
+      [handler unbindFromView];
+      handler.viewTag = viewTag;
+      continue;
+    }
+
+    [self maybeBindHandler:handler.tag
+             toViewWithTag:handler.viewTag
+            withActionType:handler.actionType
+          withHostDetector:nil];
   }
 }
 
