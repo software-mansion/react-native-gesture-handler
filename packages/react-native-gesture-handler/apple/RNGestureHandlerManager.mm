@@ -268,16 +268,13 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   for (NSNumber *handlerTag in _viewTagsOfBoundHandlers.allKeys) {
     NSNumber *viewTag = _viewTagsOfBoundHandlers[handlerTag];
     RNGestureHandler *handler = [_registry handlerWithTag:handlerTag];
-    RNGHUIView *view = [_viewRegistry viewForReactTag:viewTag];
-    if (view == handler.taggedView) {
+    if ([_viewRegistry viewForReactTag:viewTag] == handler.taggedView) {
       continue;
     }
 
-    if (view == nil) {
-      [handler unbindFromView];
-      continue;
-    }
-
+    // Some handlers (e.g. hover on macOS) don't call super in unbindFromView.
+    [handler unbindFromView];
+    handler.taggedView = nil;
     [self maybeBindHandler:handlerTag toViewWithTag:viewTag withActionType:handler.actionType withHostDetector:nil];
   }
 }

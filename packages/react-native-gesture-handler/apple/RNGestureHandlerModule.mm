@@ -210,9 +210,11 @@ RCT_EXPORT_MODULE()
     }];
   }
 
-  [self.viewRegistry_DEPRECATED addUIBlock:^(RCTViewRegistry *viewRegistry) {
-    [manager reattachHandlersIfNeeded];
-  }];
+  if (_surfacePresenter == nil) {
+    [self.viewRegistry_DEPRECATED addUIBlock:^(RCTViewRegistry *viewRegistry) {
+      [manager reattachHandlersIfNeeded];
+    }];
+  }
 }
 
 - (nonnull NSNumber *)installUIRuntimeBindings
