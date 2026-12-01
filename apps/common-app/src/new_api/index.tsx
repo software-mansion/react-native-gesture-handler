@@ -36,6 +36,7 @@ import PinchExample from './simple/pinch';
 import RotationExample from './simple/rotation';
 import TapExample from './simple/tap';
 import ButtonChildOrderExample from './tests/buttonChildOrder';
+import KeyboardActivationExample from './tests/keyboardActivation';
 import KeyboardShouldPersistTapsExample from './tests/keyboardShouldPersistTaps';
 import NativeInterceptCancellationExample from './tests/nativeInterceptCancellation';
 import NestedPressablesExample from './tests/nestedPressables';
@@ -135,6 +136,7 @@ export const NEW_EXAMPLES: ExamplesSection[] = [
       { name: 'Nested pressables', component: NestedPressablesExample },
       { name: 'Nested touchables', component: NestedTouchablesExample },
       { name: 'Button child order', component: ButtonChildOrderExample },
+      { name: 'Keyboard activation', component: KeyboardActivationExample },
       {
         name: 'Native intercept cancellation',
         component: NativeInterceptCancellationExample,

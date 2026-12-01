@@ -145,7 +145,10 @@ export const Touchable = (props: TouchableProps) => {
       // sequence so a re-entry PressIn (with cancelOnLeave={false}) doesn't
       // overwrite it after the keyboard is already dismissed.
       if (keyboardTapRef.current === KeyboardTapState.Undecided) {
-        keyboardTapRef.current = isKeyboardDismissingTap(jsResponderContext)
+        keyboardTapRef.current = isKeyboardDismissingTap(
+          jsResponderContext,
+          e.nativeEvent
+        )
           ? KeyboardTapState.Dropped
           : KeyboardTapState.Passed;
       }
