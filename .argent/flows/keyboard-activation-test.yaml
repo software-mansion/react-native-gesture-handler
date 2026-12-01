@@ -159,13 +159,14 @@ steps:
       - tap: { id: "react-native-pressable" }
       - await: { idle: true }
 
-      - echo: "The touch's activation takes the touch from React Native's Pressable, which never presses"
+      - echo: "The activation reports its touch, and takes the touch from React Native's Pressable, which never presses"
       - tap: { id: "open-console-button" }
       - await: { idle: true }
       - await: { visible: { id: "close-console-button" } }
-      - assert: { visible: { text: { matches: '^25\. \[react native pressable\] onPressIn$' } } }
-      - assert: { visible: { text: { matches: '^26\. \[react native pressable\] onPressOut$' } } }
-      - assert: { hidden: { text: { matches: '^27\. ' } } }
+      - assert: { visible: { text: { matches: '^2[5-7]\. \[touch activated long press\] onActivate TOUCH with 1 pointers at its touch$' } } }
+      - assert: { visible: { text: { matches: '^2[5-6]\. \[react native pressable\] onPressIn$' } } }
+      - assert: { visible: { text: { matches: '^2[6-7]\. \[react native pressable\] onPressOut$' } } }
+      - assert: { hidden: { text: { matches: '^28\. ' } } }
 
       - echo: "Clear console"
       - tap: { id: "clear-console-button" }
@@ -185,7 +186,7 @@ steps:
       - tap: { id: "open-console-button" }
       - await: { idle: true }
       - await: { visible: { id: "close-console-button" } }
-      - assert: { visible: { text: { matches: '^27\. \[typing pressable\] onPressIn$' } } }
-      - assert: { visible: { text: { matches: '^28\. \[typing pressable\] onPressOut$' } } }
-      - assert: { visible: { text: { matches: '^29\. \[typing pressable\] onPress$' } } }
-      - assert: { hidden: { text: { matches: '^30\. ' } } }
+      - assert: { visible: { text: { matches: '^28\. \[typing pressable\] onPressIn$' } } }
+      - assert: { visible: { text: { matches: '^29\. \[typing pressable\] onPressOut$' } } }
+      - assert: { visible: { text: { matches: '^30\. \[typing pressable\] onPress$' } } }
+      - assert: { hidden: { text: { matches: '^31\. ' } } }

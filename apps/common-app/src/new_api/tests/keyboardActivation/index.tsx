@@ -18,6 +18,7 @@ import {
   Touchable,
   useLongPressGesture,
 } from 'react-native-gesture-handler';
+import { useSharedValue } from 'react-native-reanimated';
 
 import { COLORS, useIndexedLogger } from '../../../common';
 
@@ -29,15 +30,24 @@ type Point = { x: number; y: number };
 
 // A press no pointer drives has no touch to land on.
 function describeActivationPoint(
-  event: Point & { numberOfPointers: number; pointerInside: boolean },
+  event: Point & { numberOfPointers: number },
   touch: Point
 ) {
+  'worklet';
   if (event.numberOfPointers === 0) {
     return '';
   }
   const isAtTouch =
     Math.abs(event.x - touch.x) <= 1 && Math.abs(event.y - touch.y) <= 1;
-  return `${isAtTouch ? ' at its touch' : ' away from its touch'}${event.pointerInside ? '' : ', outside'}`;
+  return isAtTouch ? ' at its touch' : ' away from its touch';
+}
+
+function describeButtonActivationPoint(
+  event: Point & { numberOfPointers: number; pointerInside: boolean },
+  touch: Point
+) {
+  const point = describeActivationPoint(event, touch);
+  return point === '' || event.pointerInside ? point : `${point}, outside`;
 }
 
 const pressHandlers = (log: Log, token: string) => ({
@@ -75,10 +85,20 @@ export default function KeyboardActivationExample() {
   const log = useIndexedLogger();
   const compareWithTap = useTapComparison(log);
   const touchOnTouchActivatedButton = useRef<Point>({ x: 0, y: 0 });
+  const touchOnTouchActivatedLongPress = useSharedValue<Point>({ x: 0, y: 0 });
+  // Its touch activates it from a UI-thread onTouchesDown, before the handler reads that touch.
   const touchActivatedLongPress = useLongPressGesture({
     onTouchesDown: (event) => {
       'worklet';
+      const { x, y } = event.changedTouches[0];
+      touchOnTouchActivatedLongPress.value = { x, y };
       GestureStateManager.activate(event.handlerTag);
+    },
+    onActivate: (event) => {
+      'worklet';
+      log(
+        `[touch activated long press] onActivate ${PointerType[event.pointerType]} with ${event.numberOfPointers} pointers${describeActivationPoint(event, touchOnTouchActivatedLongPress.value)}`
+      );
     },
   });
 
@@ -156,7 +176,7 @@ export default function KeyboardActivationExample() {
         }}
         onActivate={(event) => {
           log(
-            `[touch activated button] onActivate ${PointerType[event.pointerType]} with ${event.numberOfPointers} pointers${describeActivationPoint(event, touchOnTouchActivatedButton.current)}`
+            `[touch activated button] onActivate ${PointerType[event.pointerType]} with ${event.numberOfPointers} pointers${describeButtonActivationPoint(event, touchOnTouchActivatedButton.current)}`
           );
         }}
       />
