@@ -7,6 +7,7 @@ import NativeDetector from './NativeDetector';
 import Navigator from './Navigator';
 import RuntimeDecoration from './RuntimeDecoration';
 import Text from './Text';
+import VirtualDetectorOverflow from './VirtualDetectorOverflow';
 
 const EXAMPLES = [
   {
@@ -24,6 +25,10 @@ const EXAMPLES = [
   {
     name: 'Contents Button',
     component: ContentsButton,
+  },
+  {
+    name: 'Virtual Detector Overflow',
+    component: VirtualDetectorOverflow,
   },
 ];
 
