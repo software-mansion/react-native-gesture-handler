@@ -210,7 +210,7 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
 
   [_registry attachHandlerWithTag:handlerTag toView:view withActionType:actionType withHostDetector:hostDetector];
   handler.taggedView = taggedView;
-  _viewTagsOfBoundHandlers[handlerTag] = [handler usesNativeOrVirtualDetector] ? nil : viewTag;
+  _viewTagsOfBoundHandlers[handlerTag] = viewTag;
   [self registerViewWithGestureRecognizerAttachedIfNeeded:view];
 }
 
@@ -262,12 +262,19 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
 
 - (void)reattachHandlersIfNeeded
 {
-  // Handlers using the old api are bound to views by tag. On Fabric, the view of an unmounted
-  // component (e.g. under display:none) goes to the recycle pool and may be reused by another
-  // component, so detach from it and bind again once a view for the tag is mounted.
+  // Handlers using the old api or virtual detectors are bound to views by tag. On Fabric, the view
+  // of an unmounted component (e.g. under display:none) goes to the recycle pool and may be reused
+  // by another component, so detach from it and bind again once a view for the tag is mounted.
   for (NSNumber *handlerTag in _viewTagsOfBoundHandlers.allKeys) {
     NSNumber *viewTag = _viewTagsOfBoundHandlers[handlerTag];
     RNGestureHandler *handler = [_registry handlerWithTag:handlerTag];
+    RNGHUIView *hostDetector = handler.hostDetectorView;
+    if ([handler usesNativeOrVirtualDetector] && hostDetector == nil) {
+      // The detector has detached the handler.
+      [_viewTagsOfBoundHandlers removeObjectForKey:handlerTag];
+      continue;
+    }
+
     if ([_viewRegistry viewForReactTag:viewTag] == handler.taggedView) {
       continue;
     }
@@ -275,7 +282,12 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
     // Some handlers (e.g. hover on macOS) don't call super in unbindFromView.
     [handler unbindFromView];
     handler.taggedView = nil;
-    [self maybeBindHandler:handlerTag toViewWithTag:viewTag withActionType:handler.actionType withHostDetector:nil];
+    // Keep the detector, so it can still detach the handler while it has no view.
+    handler.hostDetectorView = hostDetector;
+    [self maybeBindHandler:handlerTag
+             toViewWithTag:viewTag
+            withActionType:handler.actionType
+          withHostDetector:hostDetector];
   }
 }
 
