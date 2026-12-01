@@ -36,11 +36,12 @@ function Paragraph({
   return (
     <InterceptingGestureDetector>
       <Text
+        testID={`overflow-${name}-paragraph`}
         style={[
           styles.paragraph,
           translateY !== undefined && { transform: [{ translateY }] },
         ]}>
-        {name}: tap <Link name={name} log={log} /> in the middle of the text.
+        {name} <Link name={name} log={log} /> {name}
       </Text>
     </InterceptingGestureDetector>
   );
@@ -100,6 +101,9 @@ const styles = StyleSheet.create({
   },
   paragraph: {
     fontSize: 18,
+    // Android exposes the paragraph instead of the inline link in its
+    // accessibility tree. Keep the link at the paragraph's tap center.
+    textAlign: 'center',
   },
   title: {
     fontSize: 20,
