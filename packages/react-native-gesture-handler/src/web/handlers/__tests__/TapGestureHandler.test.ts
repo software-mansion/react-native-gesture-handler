@@ -16,19 +16,28 @@ class TestTapGestureHandler extends TapGestureHandler {
   public pointerUp(event: AdaptedEvent): void {
     this.onPointerUp(event);
   }
+
+  public pointerAdd(event: AdaptedEvent): void {
+    this.onPointerAdd(event);
+  }
+
+  public pointerRemove(event: AdaptedEvent): void {
+    this.onPointerRemove(event);
+  }
 }
 
 function pointerEvent(
   eventType: EventTypes,
   x: number,
-  y: number
+  y: number,
+  pointerId = 0
 ): AdaptedEvent {
   return {
     x,
     y,
     offsetX: x,
     offsetY: y,
-    pointerId: 0,
+    pointerId,
     eventType,
     pointerType: PointerType.TOUCH,
     time: 0,
@@ -106,5 +115,30 @@ describe('TapGestureHandler with multiple taps', () => {
 
     handler.pointerDown(pointerEvent(EventTypes.DOWN, 150, 100));
     expect(handler.state).toBe(State.FAILED);
+  });
+
+  test('a repeated two-pointer tap at the same positions activates', () => {
+    const handler = createHandler({
+      numberOfTaps: 2,
+      minPointers: 2,
+      maxDist: 10,
+    });
+
+    const twoPointerTap = () => {
+      handler.pointerDown(pointerEvent(EventTypes.DOWN, 100, 100, 0));
+      handler.pointerAdd(
+        pointerEvent(EventTypes.ADDITIONAL_POINTER_DOWN, 140, 100, 1)
+      );
+      handler.pointerRemove(
+        pointerEvent(EventTypes.ADDITIONAL_POINTER_UP, 100, 100, 0)
+      );
+      handler.pointerUp(pointerEvent(EventTypes.UP, 140, 100, 1));
+    };
+
+    twoPointerTap();
+    expect(handler.state).toBe(State.BEGAN);
+
+    twoPointerTap();
+    expect(handler.state).toBe(State.END);
   });
 });

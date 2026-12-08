@@ -24,6 +24,8 @@ export default class TapGestureHandler extends GestureHandler {
 
   private startX = 0;
   private startY = 0;
+  private firstTapX = 0;
+  private firstTapY = 0;
   private offsetX = 0;
   private offsetY = 0;
   private lastX = 0;
@@ -127,7 +129,15 @@ export default class TapGestureHandler extends GestureHandler {
 
     this.trySettingPosition(event);
 
-    // Keep the start of the first tap, later taps are measured from it.
+    if (this.state === State.BEGAN) {
+      // A later tap is measured from where the first tap went down. Shifts
+      // from pointers added or removed during earlier taps don't carry over.
+      this.startX = this.firstTapX;
+      this.startY = this.firstTapY;
+      this.offsetX = 0;
+      this.offsetY = 0;
+    }
+
     this.lastX = event.x;
     this.lastY = event.y;
 
@@ -234,6 +244,8 @@ export default class TapGestureHandler extends GestureHandler {
     this.offsetY = 0;
     this.startX = event.x;
     this.startY = event.y;
+    this.firstTapX = event.x;
+    this.firstTapY = event.y;
   }
 
   private shouldFail(): boolean {
