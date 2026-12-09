@@ -129,7 +129,14 @@ export default class LongPressGestureHandler extends GestureHandler {
       this.state !== State.ACTIVE
     ) {
       this.fail();
+      return;
     }
+
+    // The average moves to the remaining pointers, measure `maxDist` from there.
+    const absoluteCoordsAverage = this.tracker.getAbsoluteCoordsAverage();
+
+    this.startX = absoluteCoordsAverage.x;
+    this.startY = absoluteCoordsAverage.y;
   }
 
   private tryBegin(): void {
