@@ -34,5 +34,7 @@ export {
 export {
   containsDuplicates,
   isComposedGesture,
+  makeSimultaneousWithSymmetric,
   prepareRelations,
+  removeSimultaneousWithSymmetric,
 } from './relationUtils';
