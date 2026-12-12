@@ -8,7 +8,6 @@ import { SingleGestureName } from '../../../types';
 import { useGesture } from '../../useGesture';
 import {
   getChangeEventCalculator,
-  maybeUnpackValue,
   splitSingleOffset,
   useClonedAndRemappedConfig,
 } from '../../utils';
@@ -43,10 +42,14 @@ function validateOffsetsArray(
     return;
   }
 
-  const offsetStart = maybeUnpackValue<number>(offsets[0]);
-  const offsetEnd = maybeUnpackValue<number>(offsets[1]);
+  // Shared values must not be read while rendering, so only plain numbers are
+  // validated here.
+  const [offsetStart, offsetEnd] = offsets;
 
-  if (offsetStart > 0 || offsetEnd < 0) {
+  if (
+    (typeof offsetStart === 'number' && offsetStart > 0) ||
+    (typeof offsetEnd === 'number' && offsetEnd < 0)
+  ) {
     throw new Error(
       `First element of ${propName} should be negative, and the second one should be positive`
     );
