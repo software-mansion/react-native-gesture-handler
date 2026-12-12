@@ -302,17 +302,8 @@ if (isNewArchitectureEnabled() && project != rootProject) {
 
     rootProject.allprojects { targetProject ->
         targetProject.pluginManager.withPlugin("com.android.application") {
-            def appSuffix = targetProject.path
-                    .split(':')
-                    .findAll { !it.isEmpty() }
-                    .collect { part ->
-                        def clean = part.replaceAll(/[^A-Za-z0-9]/, '_')
-                        clean.substring(0, 1).toUpperCase(Locale.ROOT) + clean.substring(1)
-                    }
-                    .join('') ?: 'Root'
-
-            def writeCodegenDirTask = tasks.register(
-                    "writeRNGestureHandlerCodegenDirFor${appSuffix}",
+            def writeCodegenDirTask = targetProject.tasks.register(
+                    "writeRNGestureHandlerCodegenDir",
                     WriteRNGestureHandlerCodegenDirTask
             ) { task ->
                 task.codegenJniDirPath.set(codegenJniDirPathProvider)
