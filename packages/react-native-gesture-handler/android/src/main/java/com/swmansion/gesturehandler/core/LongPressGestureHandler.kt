@@ -121,6 +121,7 @@ class LongPressGestureHandler(context: Context) : GestureHandler() {
       }
     }
     if (sourceEvent.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE) {
+      handler.removeCallbacksAndMessages(null)
       return
     }
 
