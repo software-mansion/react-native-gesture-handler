@@ -50,7 +50,7 @@ function Row({ index, scrollGesture }: RowProps) {
 }
 
 export default function App() {
-  const scrollGesture = useNativeGesture({});
+  const scrollGesture = useNativeGesture({ disallowInterruption: true });
 
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: (e) => {

@@ -42,7 +42,7 @@ import {
 } from 'react-native-gesture-handler';
 
 function List({ children }) {
-  const scrollGesture = useNativeGesture({});
+  const scrollGesture = useNativeGesture({ disallowInterruption: true });
 
   return (
     <GestureDetector gesture={scrollGesture}>
@@ -53,6 +53,10 @@ function List({ children }) {
 ```
 
 The `Native` gesture does not affect scrolling. It only makes the `ScrollView` a gesture that other gestures can refer to. `scrollGesture` is available from the first render, so there is no callback to wait for.
+
+:::caution
+When wrapping a scrollable component with `useNativeGesture`, pass [`disallowInterruption: true`](/docs/gestures/use-native-gesture#disallowinterruption). Without it, on Android the scroll gesture does not cancel child Gesture Handler gestures (such as [`Pressable`](/docs/components/pressable)) when scrolling starts, which can cause a row's `onPress` to fire on release after a swipe. Gesture Handler's own `ScrollView` and `FlatList` set this option automatically.
+:::
 
 ### Which one to choose
 
@@ -93,7 +97,7 @@ function Row({ scrollGesture }) {
 }
 ```
 
-`block` is a many-to-one relation: every row points to the single `ScrollView`, and the list does not have to keep track of its rows. This makes it suitable for lists with a dynamic number of items. The same relation can be set from the other side with [`requireToFail`](/docs/composition/require-to-fail) on the `Native` gesture (`useNativeGesture({ requireToFail: pan })`), which is convenient when there is a single gesture inside the list, created in the same component.
+`block` is a many-to-one relation: every row points to the single `ScrollView`, and the list does not have to keep track of its rows. This makes it suitable for lists with a dynamic number of items. The same relation can be set from the other side with [`requireToFail`](/docs/composition/require-to-fail) on the `Native` gesture (`useNativeGesture({ disallowInterruption: true, requireToFail: pan })`), which is convenient when there is a single gesture inside the list, created in the same component.
 
 Nothing scrolls until the row's gesture activates or fails, so it has to fail quickly on the movement the list owns. This is what `failOffsetY` does in the example above.
 
@@ -142,8 +146,11 @@ function Item({ scrollGesture, scrollEnabled }) {
 
 function Gallery() {
   const scrollEnabled = useSharedValue(true);
-  // highlight-next-line
-  const scrollGesture = useNativeGesture({ enabled: scrollEnabled });
+  const scrollGesture = useNativeGesture({
+    // highlight-next-line
+    enabled: scrollEnabled,
+    disallowInterruption: true,
+  });
 
   return (
     <GestureDetector gesture={scrollGesture}>
@@ -173,7 +180,7 @@ Instead, give the outer gesture activation criteria that fail quickly on the mov
 
 ```jsx
 function Card({ children }) {
-  const scrollGesture = useNativeGesture({});
+  const scrollGesture = useNativeGesture({ disallowInterruption: true });
 
   const pan = usePanGesture({
     // highlight-start
@@ -558,7 +565,10 @@ function Photo({ color, label, scrollGesture, scrollEnabled }: PhotoProps) {
 
 export default function App() {
   const scrollEnabled = useSharedValue(true);
-  const scrollGesture = useNativeGesture({ enabled: scrollEnabled });
+  const scrollGesture = useNativeGesture({
+    enabled: scrollEnabled,
+    disallowInterruption: true,
+  });
 
   return (
     <GestureHandlerRootView style={styles.container}>
