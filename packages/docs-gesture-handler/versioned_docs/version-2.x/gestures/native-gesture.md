@@ -63,7 +63,7 @@ function Rectangle({ color, scrollGesture }) {
 ```
 
 :::caution
-When wrapping a scrollable component such as `ScrollView` or `FlatList`, call [`.disallowInterruption(true)`](#disallowinterruptionvalue-boolean). Without it, on Android the scroll gesture does not cancel child Gesture Handler gestures (such as [`Pressable`](/docs/2.x/components/pressable)) when scrolling starts, which can cause a row's `onPress` to fire on release after a swipe. Gesture Handler's own `ScrollView` sets `disallowInterruption` to `true` automatically.
+When wrapping a scrollable component such as `ScrollView` or `FlatList`, call [`.disallowInterruption(true)`](#disallowinterruptionvalue-boolean) if it contains Gesture Handler gestures (such as [`Pressable`](/docs/2.x/components/pressable)) that scrolling should cancel. Without it, on Android the scroll gesture does not cancel competing child gestures when scrolling starts, which can cause a row's `onPress` to fire on release after a swipe. Leave it at the default (`false`) when another gesture is expected to interrupt an active scroll. Gesture Handler's own `ScrollView` sets `disallowInterruption` to `true` automatically.
 :::
 
 ## Remarks
@@ -86,7 +86,7 @@ When `true`, underlying handler will activate unconditionally when it receives a
 
 When `true`, cancels all other gesture handlers when this `NativeViewGestureHandler` changes its state to [`ACTIVE`](/docs/2.x/fundamentals/states-events#active). Defaults to `false`.
 
-Set this to `true` when wrapping a scrollable component such as `ScrollView` or `FlatList` so that scrolling cancels competing child gestures (such as Gesture Handler's [`Pressable`](/docs/2.x/components/pressable)) on Android instead of letting them fire on release after a swipe.
+Set this to `true` when wrapping a scrollable component such as `ScrollView` or `FlatList` so that scrolling cancels competing child gestures (such as Gesture Handler's [`Pressable`](/docs/2.x/components/pressable)) on Android instead of letting them fire on release after a swipe. Leave it at `false` if another gesture (such as a parent `Pan`) is expected to interrupt the scroll gesture.
 
 <BaseEventConfig />
 

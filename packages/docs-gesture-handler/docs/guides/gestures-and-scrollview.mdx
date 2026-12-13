@@ -55,7 +55,7 @@ function List({ children }) {
 The `Native` gesture does not affect scrolling. It only makes the `ScrollView` a gesture that other gestures can refer to. `scrollGesture` is available from the first render, so there is no callback to wait for.
 
 :::caution
-When wrapping a scrollable component with `useNativeGesture`, pass [`disallowInterruption: true`](/docs/gestures/use-native-gesture#disallowinterruption). Without it, on Android the scroll gesture does not cancel child Gesture Handler gestures (such as [`Pressable`](/docs/components/pressable)) when scrolling starts, which can cause a row's `onPress` to fire on release after a swipe. Gesture Handler's own `ScrollView` and `FlatList` set this option automatically.
+When wrapping a scrollable component with `useNativeGesture`, pass [`disallowInterruption: true`](/docs/gestures/use-native-gesture#disallowinterruption) if it contains Gesture Handler gestures (such as [`Pressable`](/docs/components/pressable)) that scrolling should cancel. Without it, on Android the scroll gesture does not cancel competing child gestures when scrolling starts, which can cause a row's `onPress` to fire on release after a swipe. Leave it at the default (`false`) when another gesture is expected to interrupt an active scroll (as in [ScrollView inside a gesture](#scrollview-inside-a-gesture)). Gesture Handler's own `ScrollView` and `FlatList` set `disallowInterruption: true` automatically.
 :::
 
 ### Which one to choose
@@ -180,7 +180,7 @@ Instead, give the outer gesture activation criteria that fail quickly on the mov
 
 ```jsx
 function Card({ children }) {
-  const scrollGesture = useNativeGesture({ disallowInterruption: true });
+  const scrollGesture = useNativeGesture({});
 
   const pan = usePanGesture({
     // highlight-start
@@ -204,7 +204,7 @@ function Card({ children }) {
 }
 ```
 
-A horizontal drag fails the `Pan` after a few points and the list scrolls. A vertical drag activates it, which cancels the `ScrollView` gesture, because the two are not simultaneous. The `Native` gesture on the `ScrollView` is still needed: it makes the scroll a gesture that the outer one can cancel.
+A horizontal drag fails the `Pan` after a few points and the list scrolls. A vertical drag activates it, which cancels the `ScrollView` gesture, because the two are not simultaneous. The `Native` gesture on the `ScrollView` is still needed: it makes the scroll a gesture that the outer one can cancel. Leave [`disallowInterruption`](/docs/gestures/use-native-gesture#disallowinterruption) at its default (`false`) here; setting it to `true` prevents the outer `Pan` from interrupting the `ScrollView` gesture on Android.
 
 For the opposite behavior, where the outer gesture wins and the `ScrollView` scrolls only when it fails, use a relation: `requireToFail` on the `Native` gesture, or `block: scrollGesture` on the outer gesture. Its activation criteria still matter, because the `ScrollView` cannot start until the gesture activates or fails.
 
@@ -565,10 +565,7 @@ function Photo({ color, label, scrollGesture, scrollEnabled }: PhotoProps) {
 
 export default function App() {
   const scrollEnabled = useSharedValue(true);
-  const scrollGesture = useNativeGesture({
-    enabled: scrollEnabled,
-    disallowInterruption: true,
-  });
+  const scrollGesture = useNativeGesture({ enabled: scrollEnabled });
 
   return (
     <GestureHandlerRootView style={styles.container}>
