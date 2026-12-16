@@ -12,6 +12,18 @@ class TestLongPressGestureHandler extends LongPressGestureHandler {
   public pointerDown(event: AdaptedEvent): void {
     this.onPointerDown(event);
   }
+
+  public pointerAdd(event: AdaptedEvent): void {
+    this.onPointerAdd(event);
+  }
+
+  public pointerMove(event: AdaptedEvent): void {
+    this.onPointerMove(event);
+  }
+
+  public pointerRemove(event: AdaptedEvent): void {
+    this.onPointerRemove(event);
+  }
 }
 
 function touchEvent(pointerId: number, x: number, y: number): AdaptedEvent {
@@ -110,5 +122,49 @@ describe('LongPressGestureHandler context menu', () => {
     // The detector sends `null` once the prop is removed.
     handler.updateGestureConfig({ enabled: true, enableContextMenu: null });
     expect(handler.enableContextMenu).toBe(false);
+  });
+});
+
+describe('LongPressGestureHandler pointer removal', () => {
+  afterEach(() => {
+    (
+      GestureHandlerOrchestrator.instance as unknown as {
+        gestureHandlers: IGestureHandler[];
+      }
+    ).gestureHandlers = [];
+  });
+
+  function activateWithTwoPointers() {
+    const handler = createHandler();
+
+    handler.setGestureConfig({
+      enabled: true,
+      minDurationMs: 0,
+      numberOfPointers: 2,
+    });
+
+    handler.pointerDown(touchEvent(0, 100, 100));
+    handler.pointerAdd(touchEvent(1, 200, 100));
+
+    return handler;
+  }
+
+  test('lifting one pointer of an active gesture does not count as movement', () => {
+    const handler = activateWithTwoPointers();
+    expect(handler.state).toBe(State.ACTIVE);
+
+    handler.pointerRemove(touchEvent(1, 200, 100));
+    handler.pointerMove(touchEvent(0, 102, 100));
+
+    expect(handler.state).toBe(State.ACTIVE);
+  });
+
+  test('maxDist is measured from the remaining pointers after one is lifted', () => {
+    const handler = activateWithTwoPointers();
+
+    handler.pointerRemove(touchEvent(1, 200, 100));
+    handler.pointerMove(touchEvent(0, 140, 100));
+
+    expect(handler.state).toBe(State.CANCELLED);
   });
 });
