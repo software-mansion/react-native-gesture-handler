@@ -1,8 +1,10 @@
-import React, { PropsWithChildren } from 'react';
-import clsx from 'clsx';
-import styles from './styles.module.css';
-import QuoteIcon from './QuoteIcon';
 import { useColorMode } from '@docusaurus/theme-common';
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import type { PropsWithChildren } from 'react';
+import React from 'react';
+
+import QuoteIcon from './QuoteIcon';
+import styles from './styles.module.css';
 
 interface ImageProps {
   alt: string;
@@ -28,7 +30,7 @@ const TestimonialItem = ({ author, company, image, link, children }: Props) => {
       />
       <div className={styles.testimonialAuthor}>
         <div className={styles.testimonialAuthorPhoto}>
-          <img alt={image.alt} src={image.src} />
+          <img alt={image.alt} src={useBaseUrl(image.src)} />
         </div>
         <div className={styles.testimonialAuthorInfo}>
           <h5 className={styles.testimonialAuthorName}>{author}</h5>
