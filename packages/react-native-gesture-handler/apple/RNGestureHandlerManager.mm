@@ -268,6 +268,12 @@ constexpr int NEW_ARCH_NUMBER_OF_ATTACH_RETRIES = 25;
   for (NSNumber *handlerTag in _viewTagsOfBoundHandlers.allKeys) {
     NSNumber *viewTag = _viewTagsOfBoundHandlers[handlerTag];
     RNGestureHandler *handler = [_registry handlerWithTag:handlerTag];
+    if (handler == nil) {
+      // The handler has been dropped. Its final event, sent while it detaches from the view, can
+      // run a mount synchronously (e.g. Reanimated layout animations) before the tag is removed.
+      [_viewTagsOfBoundHandlers removeObjectForKey:handlerTag];
+      continue;
+    }
     RNGHUIView *hostDetector = handler.hostDetectorView;
     if ([handler usesNativeOrVirtualDetector] && hostDetector == nil) {
       // The detector has detached the handler.
