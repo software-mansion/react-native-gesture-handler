@@ -64,7 +64,7 @@ function Rectangle({ color, scrollGesture }: RectangleProps) {
 }
 
 export default function App() {
-  const nativeGesture = useNativeGesture({});
+  const nativeGesture = useNativeGesture({ disallowInterruption: true });
 
   return (
     <GestureHandlerRootView>
@@ -85,6 +85,10 @@ export default function App() {
   );
 }
 `}/>
+
+:::caution
+When wrapping a scrollable component such as `ScrollView` or `FlatList`, set [`disallowInterruption: true`](#disallowinterruption) if it contains Gesture Handler gestures (such as [`Pressable`](/docs/components/pressable)) that scrolling should cancel. Without it, on Android the scroll gesture does not cancel competing child gestures when scrolling starts, which can cause a row's `onPress` to fire on release after a swipe. Leave it at the default (`false`) when another gesture is expected to interrupt an active scroll. Gesture Handler's own [`ScrollView`](/docs/components/wrapped-components) sets `disallowInterruption: true` automatically.
+:::
 
 ## Remarks
 
@@ -113,7 +117,9 @@ When `true`, the underlying handler will activate unconditionally when it receiv
 disallowInterruption: boolean | SharedValue<boolean>;
 ```
 
-When `true`, this handler cancels all other gesture handlers when it activates.
+When `true`, this handler cancels all other gesture handlers when it activates. Defaults to `false`.
+
+Set this to `true` when wrapping a scrollable component such as `ScrollView` or `FlatList` that needs to cancel competing child gestures (such as Gesture Handler's [`Pressable`](/docs/components/pressable)) on Android when scrolling begins, instead of letting them fire on release after a swipe. Leave it at `false` if another gesture (such as a parent `Pan`) is expected to interrupt the scroll gesture.
 
 ### yieldsToContinuousGestures
 
