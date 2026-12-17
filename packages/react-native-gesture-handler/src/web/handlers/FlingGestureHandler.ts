@@ -196,6 +196,14 @@ export default class FlingGestureHandler extends GestureHandler {
     this.end();
   }
 
+  protected override onCancel(): void {
+    clearTimeout(this.delayTimeout);
+  }
+
+  protected override resetProgress(): void {
+    clearTimeout(this.delayTimeout);
+  }
+
   protected override resetConfig(): void {
     super.resetConfig();
     this.numberOfPointersRequired = DEFAULT_NUMBER_OF_TOUCHES_REQUIRED;
