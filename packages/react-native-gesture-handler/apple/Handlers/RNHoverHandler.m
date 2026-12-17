@@ -214,17 +214,26 @@ typedef NS_ENUM(NSInteger, RNGestureHandlerHoverEffect) {
                                      withPointerType:_pointerType];
 }
 
+// Tracking area events bypass the recognizer, so disabling the handler doesn't stop them.
 - (void)mouseEntered:(NSEvent *)event
 {
+  if (!self.enabled) {
+    return;
+  }
+
   RNGestureHandlerEventExtraData *extraData = [self extraDataForEvent:event];
   [self sendEventsInState:RNGestureHandlerStateBegan forViewWithTag:_view.reactTag withExtraData:extraData];
   [self sendEventsInState:RNGestureHandlerStateActive forViewWithTag:_view.reactTag withExtraData:extraData];
 }
 
-// A pointer that was already over the view when the tracking area was added sends no
-// mouseEntered, so its first move begins the hover.
+// A pointer that was already over the view when the tracking area was added or the handler was
+// enabled sends no mouseEntered, so its first move begins the hover.
 - (void)mouseMoved:(NSEvent *)event
 {
+  if (!self.enabled) {
+    return;
+  }
+
   RNGestureHandlerEventExtraData *extraData = [self extraDataForEvent:event];
   if (self.lastState != RNGestureHandlerStateActive) {
     [self sendEventsInState:RNGestureHandlerStateBegan forViewWithTag:_view.reactTag withExtraData:extraData];
@@ -232,8 +241,13 @@ typedef NS_ENUM(NSInteger, RNGestureHandlerHoverEffect) {
   [self sendEventsInState:RNGestureHandlerStateActive forViewWithTag:_view.reactTag withExtraData:extraData];
 }
 
+// Ends a hover that was disabled midway too, but not one that never began.
 - (void)mouseExited:(NSEvent *)event
 {
+  if (self.lastState != RNGestureHandlerStateActive) {
+    return;
+  }
+
   RNGestureHandlerEventExtraData *extraData = [self extraDataForEvent:event];
   [self sendEventsInState:RNGestureHandlerStateEnd forViewWithTag:_view.reactTag withExtraData:extraData];
   [self sendEventsInState:RNGestureHandlerStateUndetermined forViewWithTag:_view.reactTag withExtraData:extraData];
