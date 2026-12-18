@@ -448,6 +448,84 @@ describe('[API v3] Components', () => {
       expect(responder?.onResponderTerminationRequest()).toBe(true);
     });
 
+    describe('keyboard dismissal on release for keyboardShouldPersistTaps handled', () => {
+      // The responder system never asks the current responder whether it wants a
+      // scroll, so none of these tests may call `onScrollShouldSetResponder`.
+      const renderWithOpenKeyboard = async (
+        props?: React.ComponentProps<typeof ScrollView>
+      ) => {
+        const input = {} as NonNullable<
+          ReturnType<typeof TextInput.State.currentlyFocusedInput>
+        >;
+        jest
+          .spyOn(TextInput.State, 'currentlyFocusedInput')
+          .mockReturnValue(input);
+        jest
+          .spyOn(Keyboard, 'metrics')
+          .mockReturnValue({ screenX: 0, screenY: 0, width: 400, height: 300 });
+        const blur = jest
+          .spyOn(TextInput.State, 'blurTextInput')
+          .mockImplementation(jest.fn());
+
+        const { UNSAFE_getAllByType } = render(
+          <GestureHandlerRootView>
+            <ScrollView
+              testID="scroll"
+              keyboardShouldPersistTaps="handled"
+              {...props}
+            />
+          </GestureHandlerRootView>
+        );
+        await act(flushImmediate);
+
+        return {
+          blur,
+          responder: getScrollViewResponder(UNSAFE_getAllByType)?.props,
+        };
+      };
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      test('keeps the keyboard after a drag', async () => {
+        const onScrollBeginDrag = jest.fn();
+        const { blur, responder } = await renderWithOpenKeyboard({
+          onScrollBeginDrag,
+        });
+
+        expect(responder?.onStartShouldSetResponder({ target: {} })).toBe(true);
+        fireEvent(screen.getByTestId('scroll'), 'scrollBeginDrag');
+        responder?.onResponderRelease({ target: {} });
+
+        expect(onScrollBeginDrag).toHaveBeenCalledTimes(1);
+        expect(blur).not.toHaveBeenCalled();
+      });
+
+      test('refuses termination requests after a drag', async () => {
+        const { responder } = await renderWithOpenKeyboard();
+
+        responder?.onStartShouldSetResponder({ target: {} });
+        expect(responder?.onResponderTerminationRequest()).toBe(true);
+        fireEvent(screen.getByTestId('scroll'), 'scrollBeginDrag');
+        expect(responder?.onResponderTerminationRequest()).toBe(false);
+      });
+
+      test('dismisses the keyboard on a tap after an earlier drag', async () => {
+        const { blur, responder } = await renderWithOpenKeyboard();
+
+        responder?.onStartShouldSetResponder({ target: {} });
+        fireEvent(screen.getByTestId('scroll'), 'scrollBeginDrag');
+        responder?.onResponderRelease({ target: {} });
+        blur.mockClear();
+
+        responder?.onStartShouldSetResponder({ target: {} });
+        responder?.onResponderRelease({ target: {} });
+
+        expect(blur).toHaveBeenCalledTimes(1);
+      });
+    });
+
     test('handles responder event passed through Pressable for keyboardShouldPersistTaps handled', async () => {
       const { UNSAFE_getAllByType } = render(
         <GestureHandlerRootView>

@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, RefObject } from 'react';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import type {
   EmitterSubscription,
@@ -66,6 +66,9 @@ function unsubscribeFromKeyboardVisibility() {
 type ScrollViewResponderInterceptorProps = PropsWithChildren<{
   keyboardShouldPersistTaps?: RNScrollViewProps['keyboardShouldPersistTaps'];
   disableScrollViewPanResponder?: RNScrollViewProps['disableScrollViewPanResponder'];
+  // Equivalent of RN's `_observedScrollSinceBecomingResponder`. Owned by the
+  // ScrollView, as it also has to be set from its own `onScrollBeginDrag`.
+  observedScrollSinceBecomingResponder: RefObject<boolean>;
 }>;
 
 // Mirrors ScrollView's `_keyboardIsDismissible` + `_softKeyboardIsDetached`
@@ -98,11 +101,11 @@ export const ScrollViewResponderProvider = ({
   children,
   keyboardShouldPersistTaps,
   disableScrollViewPanResponder,
+  observedScrollSinceBecomingResponder,
 }: ScrollViewResponderInterceptorProps) => {
   const isRNGHResponderEvent = useRef(false);
   const claimedForKeyboardDismissal = useRef(false);
   const isTouching = useRef(false);
-  const observedScrollSinceBecomingResponder = useRef(false);
   const contextValue = useMemo(
     () => ({ isRNGHResponderEvent, keyboardShouldPersistTaps }),
     [isRNGHResponderEvent, keyboardShouldPersistTaps]
@@ -138,7 +141,7 @@ export const ScrollViewResponderProvider = ({
       claimedForKeyboardDismissal.current = shouldClaim;
       return shouldClaim;
     },
-    []
+    [observedScrollSinceBecomingResponder]
   );
 
   // `disableScrollViewPanResponder` also drops RN's scroll claim, which is what
@@ -156,45 +159,51 @@ export const ScrollViewResponderProvider = ({
     isTouching.current = false;
   }, []);
 
-  // `topScroll` is a direct event, so this claim is the only scroll signal
-  // the wrapper gets — it doubles as RN's `_observedScrollSinceBecomingResponder`.
+  // Not called when the wrapper already is the responder (React doesn't ask the
+  // current one), e.g. after it claimed the touch start to dismiss the keyboard.
+  // `onScrollBeginDrag` of the ScrollView covers that case (#4732).
   const handleScrollShouldSetResponder = useCallback(() => {
     if (!isTouching.current) {
       return false;
     }
     observedScrollSinceBecomingResponder.current = true;
     return true;
-  }, []);
+  }, [observedScrollSinceBecomingResponder]);
 
   // Like RN: once the list moved, don't hand the touch to an ancestor.
   const handleResponderTerminationRequest = useCallback(
     () => !observedScrollSinceBecomingResponder.current,
-    []
+    [observedScrollSinceBecomingResponder]
   );
 
-  const handleResponderRelease = useCallback((event: GestureResponderEvent) => {
-    observedScrollSinceBecomingResponder.current = false;
-    if (!claimedForKeyboardDismissal.current) {
-      return;
-    }
-    claimedForKeyboardDismissal.current = false;
+  const handleResponderRelease = useCallback(
+    (event: GestureResponderEvent) => {
+      const observedScroll = observedScrollSinceBecomingResponder.current;
+      observedScrollSinceBecomingResponder.current = false;
+      if (!claimedForKeyboardDismissal.current) {
+        return;
+      }
+      claimedForKeyboardDismissal.current = false;
 
-    const currentlyFocusedInput = TextInput.State.currentlyFocusedInput();
-    if (
-      currentlyFocusedInput != null &&
-      keyboardIsDismissible() &&
-      event.target !== currentlyFocusedInput
-    ) {
-      TextInput.State.blurTextInput(currentlyFocusedInput);
-    }
-  }, []);
+      const currentlyFocusedInput = TextInput.State.currentlyFocusedInput();
+      if (
+        !observedScroll &&
+        currentlyFocusedInput != null &&
+        keyboardIsDismissible() &&
+        event.target !== currentlyFocusedInput
+      ) {
+        TextInput.State.blurTextInput(currentlyFocusedInput);
+      }
+    },
+    [observedScrollSinceBecomingResponder]
+  );
 
   // A native scroll taking over terminates the JS responder — mirror RN's
   // `_observedScrollSinceBecomingResponder` guard by skipping the dismissal.
   const handleResponderTerminate = useCallback(() => {
     claimedForKeyboardDismissal.current = false;
     observedScrollSinceBecomingResponder.current = false;
-  }, []);
+  }, [observedScrollSinceBecomingResponder]);
 
   const isHandledMode = keyboardShouldPersistTaps === 'handled';
   // A caller opting out of RN's pan responder keeps that opt-out here too.
