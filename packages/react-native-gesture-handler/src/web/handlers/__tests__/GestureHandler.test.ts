@@ -13,6 +13,7 @@ import EventManager from '../../tools/EventManager';
 import type { GestureHandlerDelegate } from '../../tools/GestureHandlerDelegate';
 import GestureHandlerOrchestrator from '../../tools/GestureHandlerOrchestrator';
 import { GestureHandlerWebDelegate } from '../../tools/GestureHandlerWebDelegate';
+import InteractionManager from '../../tools/InteractionManager';
 import GestureHandler from '../GestureHandler';
 import type IGestureHandler from '../IGestureHandler';
 
@@ -367,6 +368,102 @@ describe('GestureHandlerOrchestrator recorded handlers passed to a new one', () 
     GestureHandlerOrchestrator.instance.recordHandlerIfNotPresent(button);
 
     expect(cancel).not.toHaveBeenCalled();
+  });
+});
+
+describe('GestureHandlerOrchestrator handlers finished while awaiting', () => {
+  const delegate = {
+    onEnabledChange: jest.fn(),
+    onActivate: jest.fn(),
+    onCancel: jest.fn(),
+    onFail: jest.fn(),
+    reset: jest.fn(),
+  } as unknown as GestureHandlerDelegate<unknown, IGestureHandler>;
+
+  function createHandler(handlerTag: number) {
+    const handler = new TestGestureHandler(delegate);
+    handler.handlerTag = handlerTag;
+    handler.setGestureConfig({ enabled: true });
+    // The full event pipeline is not under test, silence event emission.
+    handler.sendEvent = jest.fn();
+
+    return handler;
+  }
+
+  // Starts a gesture in which `waiting` tries to activate, but has to wait
+  // for `other` to fail.
+  function startGesture(
+    waiting: TestGestureHandler,
+    other: TestGestureHandler
+  ) {
+    // Begin each handler right away, a recorded handler that has not begun
+    // and tracks no pointers is dropped when the next one is recorded.
+    GestureHandlerOrchestrator.instance.recordHandlerIfNotPresent(waiting);
+    waiting.begin();
+    GestureHandlerOrchestrator.instance.recordHandlerIfNotPresent(other);
+    other.begin();
+    waiting.activate();
+  }
+
+  function setup() {
+    const waiting = createHandler(1);
+    const other = createHandler(2);
+    InteractionManager.instance.configureInteractions(waiting, {
+      waitFor: [other.handlerTag],
+      simultaneousHandlers: [],
+      blocksHandlers: [],
+    });
+
+    startGesture(waiting, other);
+    expect(waiting.awaiting).toBe(true);
+    expect(GestureHandlerOrchestrator.instance.isHandlerRecorded(waiting)).toBe(
+      true
+    );
+
+    return { waiting, other };
+  }
+
+  // Finished handlers are dropped in a microtask.
+  const flushCleanup = () => Promise.resolve();
+
+  afterEach(() => {
+    const orchestrator = GestureHandlerOrchestrator.instance as unknown as {
+      gestureHandlers: IGestureHandler[];
+      awaitingHandlers: IGestureHandler[];
+      awaitingHandlersTags: Set<number>;
+    };
+    orchestrator.gestureHandlers = [];
+    orchestrator.awaitingHandlers = [];
+    orchestrator.awaitingHandlersTags = new Set();
+    InteractionManager.instance.reset();
+  });
+
+  test.each([
+    ['cancelled', (handler: TestGestureHandler) => handler.cancel()],
+    ['failed', (handler: TestGestureHandler) => handler.fail()],
+  ])('a handler %s while awaiting is dropped', async (_, finish) => {
+    const { waiting } = setup();
+
+    finish(waiting);
+    await flushCleanup();
+
+    expect(waiting.awaiting).toBe(false);
+    expect(GestureHandlerOrchestrator.instance.isHandlerRecorded(waiting)).toBe(
+      false
+    );
+  });
+
+  test('a handler cancelled while awaiting activates in the next gesture', async () => {
+    const { waiting, other } = setup();
+
+    waiting.cancel();
+    other.fail();
+    await flushCleanup();
+
+    startGesture(waiting, other);
+    other.fail();
+
+    expect(waiting.active).toBe(true);
   });
 });
 
