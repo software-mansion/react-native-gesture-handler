@@ -226,6 +226,8 @@ export default abstract class GestureHandler implements IGestureHandler {
       this.delegate.onFail();
 
       this.moveToState(State.FAILED, sendIfDisabled);
+    } else if (this.state === State.UNDETERMINED) {
+      GestureHandlerOrchestrator.instance.releaseIdleHandler(this);
     }
 
     this.resetProgress();

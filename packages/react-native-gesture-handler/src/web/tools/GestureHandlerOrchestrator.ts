@@ -282,13 +282,44 @@ export default class GestureHandlerOrchestrator {
     for (let i = this.gestureHandlers.length - 1; i >= 0; --i) {
       const handler = this.gestureHandlers[i];
 
-      if (
-        handler.state === State.UNDETERMINED &&
-        handler.tracker.trackedPointersCount === 0
-      ) {
+      if (this.isIdle(handler)) {
         this.removeHandlerFromOrchestrator(handler);
       }
     }
+  }
+
+  private isIdle(handler: IGestureHandler): boolean {
+    return (
+      handler.state === State.UNDETERMINED &&
+      handler.tracker.trackedPointersCount === 0
+    );
+  }
+
+  // A handler that needs more pointers than the gesture had (e.g. `Pinch`
+  // after a single-finger touch) never begins, so it never fails either, and
+  // the handlers waiting for its failure would stay parked. Once its pointers
+  // are gone it can no longer start, so release them like a failed handler.
+  public releaseIdleHandler(handler: IGestureHandler): void {
+    if (!this.isHandlerRecorded(handler) || !this.isIdle(handler)) {
+      return;
+    }
+
+    this.removeHandlerFromOrchestrator(handler);
+
+    this.handlingChangeSemaphore += 1;
+
+    for (const otherHandler of [...this.awaitingHandlers]) {
+      if (
+        this.shouldHandlerWaitForOther(otherHandler, handler) &&
+        this.awaitingHandlersTags.has(otherHandler.handlerTag)
+      ) {
+        this.tryActivate(otherHandler);
+      }
+    }
+
+    this.handlingChangeSemaphore -= 1;
+
+    this.scheduleFinishedHandlersCleanup();
   }
 
   public recordHandlerIfNotPresent(
