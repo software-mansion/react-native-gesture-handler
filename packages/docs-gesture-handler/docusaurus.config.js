@@ -9,27 +9,10 @@ const webpack = require('webpack');
 
 const redirectsData = require('./redirects.json');
 
-import { topbarBannerReservationScript } from '@swmansion/t-rex-ui/topbar-banner';
 import {
   processHeaderMarkers,
   removeHeaderJSX,
 } from '@swmansion/t-rex-ui/platform-circles';
-import { TOP_BAR_BANNER } from './src/components/topBarBannerConfig';
-
-const firstBannerZone = TOP_BAR_BANNER.zones[0];
-const bannerReservationHeadTags = firstBannerZone
-  ? [
-      {
-        tagName: 'script',
-        attributes: { type: 'text/javascript' },
-        innerHTML: topbarBannerReservationScript(
-          firstBannerZone.zoneId,
-          firstBannerZone.contentId,
-          TOP_BAR_BANNER.hiddenPaths
-        ),
-      },
-    ]
-  : [];
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -55,8 +38,6 @@ const config = {
 
   onBrokenLinks: 'throw',
   onBrokenMarkdownLinks: 'warn',
-
-  headTags: bannerReservationHeadTags,
 
   presets: [
     [
@@ -87,7 +68,15 @@ const config = {
         },
       }),
     ],
-    require.resolve('@swmansion/t-rex-ui/preset'),
+    [
+      require.resolve('@swmansion/t-rex-ui/preset'),
+      {
+        bannercms: {
+          site: 'react-native-gesture-handler',
+          product: 'gesture-handler',
+        },
+      },
+    ],
   ],
 
   themeConfig:

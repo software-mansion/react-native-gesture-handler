@@ -3386,16 +3386,17 @@
     "@svgr/plugin-jsx" "8.1.0"
     "@svgr/plugin-svgo" "8.1.0"
 
-"@swmansion/t-rex-ui@1.3.7":
-  version "1.3.7"
-  resolved "https://registry.yarnpkg.com/@swmansion/t-rex-ui/-/t-rex-ui-1.3.7.tgz#c7becdd811c190a7dafc3d6877b7e86e6dbd6e6f"
-  integrity sha512-9oNnuLjaIJHQjpVU0S8CACHOROUvxAiUxnr+E8UGW7C/fnmCSCeBPbbLPTiYOKoOyrgeHTXh7Pnxw7MnPf6Lng==
+"@swmansion/t-rex-ui@1.3.17":
+  version "1.3.17"
+  resolved "https://registry.yarnpkg.com/@swmansion/t-rex-ui/-/t-rex-ui-1.3.17.tgz#562174d8b8570754bf7afa77b95fc38444a2ec80"
+  integrity sha512-GHUq1jmjKu2mAztEE64LQcsxzH2gUzPGKkWNgKUGuqTPmGcq8UTX8GloJaS3sSjos7ju4+9I5RQ4hj4d4Ti3Qw==
   dependencies:
     "@docusaurus/core" "3.9.2"
     "@docusaurus/module-type-aliases" "3.9.2"
     "@docusaurus/plugin-debug" "3.9.2"
     "@docusaurus/preset-classic" "3.9.2"
     "@docusaurus/theme-search-algolia" "3.9.2"
+    dompurify "3.5.0"
     fs-extra "^11.3.3"
     gray-matter "^4.0.3"
     remark-mdx "^3.0.0"
@@ -3813,6 +3814,11 @@
   version "8.1.3"
   resolved "https://registry.yarnpkg.com/@types/supports-color/-/supports-color-8.1.3.tgz#b769cdce1d1bb1a3fa794e35b62c62acdf93c139"
   integrity sha512-Hy6UMpxhE3j1tLpl27exp1XqHD7n8chAiNPzWfz16LPZoMMoSc4dzLl6w9qijkEb/r5O1ozdu1CWGA2L83ZeZg==
+
+"@types/trusted-types@^2.0.7":
+  version "2.0.7"
+  resolved "https://registry.yarnpkg.com/@types/trusted-types/-/trusted-types-2.0.7.tgz#baccb07a970b91707df3a3e8ba6896c57ead2d11"
+  integrity sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==
 
 "@types/unist@*", "@types/unist@^3.0.0":
   version "3.0.3"
@@ -6015,6 +6021,13 @@ domhandler@^5.0.2, domhandler@^5.0.3:
   integrity sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==
   dependencies:
     domelementtype "^2.3.0"
+
+dompurify@3.5.0:
+  version "3.5.0"
+  resolved "https://registry.yarnpkg.com/dompurify/-/dompurify-3.5.0.tgz#4df6b4440b60c8ce3de64d743a11aef9fd4a2891"
+  integrity sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==
+  optionalDependencies:
+    "@types/trusted-types" "^2.0.7"
 
 domutils@^2.5.2, domutils@^2.8.0:
   version "2.8.0"
