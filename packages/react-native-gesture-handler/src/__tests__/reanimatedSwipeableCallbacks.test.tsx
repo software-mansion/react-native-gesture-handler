@@ -16,6 +16,7 @@ import RNGestureHandlerModule from '../RNGestureHandlerModule';
 import type * as Gestures from '../v3/hooks/gestures';
 
 let mockLastPanGesture: Gestures.PanGesture | undefined;
+let mockLastTapConfig: Parameters<typeof Gestures.useTapGesture>[0] | undefined;
 
 jest.mock('../v3/hooks/gestures', () => {
   const actual = jest.requireActual<typeof Gestures>('../v3/hooks/gestures');
@@ -26,6 +27,12 @@ jest.mock('../v3/hooks/gestures', () => {
       (...args: Parameters<typeof actual.usePanGesture>) => {
         mockLastPanGesture = actual.usePanGesture(...args);
         return mockLastPanGesture;
+      }
+    ),
+    useTapGesture: jest.fn(
+      (...args: Parameters<typeof actual.useTapGesture>) => {
+        mockLastTapConfig = args[0];
+        return actual.useTapGesture(...args);
       }
     ),
   };
@@ -341,6 +348,30 @@ describe('ReanimatedSwipeable release and action panes', () => {
       ]);
     }
   );
+
+  test('reset hides the right action pane and disables the close tap', async () => {
+    const { pan, refreshStyles, swipeableRef } = renderRow();
+    const isTapEnabled = () =>
+      (mockLastTapConfig?.enabled as { value: boolean } | undefined)?.value;
+
+    pan.begin();
+    pan.activate({ translationX: -20 });
+    pan.update({ translationX: -200 });
+    pan.end({ translationX: -200 });
+    await flushNativeOps();
+    refreshStyles();
+
+    expect(getHostStyle('Delete').pointerEvents).toBe('auto');
+    expect(isTapEnabled()).toBe(true);
+
+    swipeableRef.current?.reset();
+    refreshStyles();
+
+    expect(getHostStyle('Row').transform).toEqual([{ translateX: 0 }]);
+    expect(getHostStyle('Row').pointerEvents).toBe('auto');
+    expect(getHostStyle('Delete').pointerEvents).toBe('none');
+    expect(isTapEnabled()).toBe(false);
+  });
 
   test('finishes an open animation that a cancelled pan interrupted', async () => {
     const { pan, swipeableRef } = renderRow();

@@ -418,8 +418,10 @@ const Swipeable = (props: SwipeableProps) => {
         'worklet';
         userDrag.value = 0;
         showLeftProgress.value = 0;
+        showRightProgress.value = 0;
         appliedTranslation.value = 0;
         rowState.value = 0;
+        shouldEnableTap.value = false;
         pendingEndFromState.value = null;
       },
     }),
@@ -430,8 +432,10 @@ const Swipeable = (props: SwipeableProps) => {
       rightWidth,
       userDrag,
       showLeftProgress,
+      showRightProgress,
       appliedTranslation,
       rowState,
+      shouldEnableTap,
       pendingEndFromState,
     ]
   );
