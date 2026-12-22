@@ -72,7 +72,7 @@ class LongPressGestureHandler(context: Context) : GestureHandler() {
   }
 
   override fun onHandle(event: MotionEvent, sourceEvent: MotionEvent) {
-    if (shouldSkipEvent(sourceEvent)) {
+    if (shouldSkipEvent(sourceEvent) && !isMouseUpAfterBegin(sourceEvent)) {
       return
     }
 
@@ -120,9 +120,12 @@ class LongPressGestureHandler(context: Context) : GestureHandler() {
         activate()
       }
     }
-    if (sourceEvent.actionMasked == MotionEvent.ACTION_UP ||
-      sourceEvent.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE
-    ) {
+    if (sourceEvent.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE) {
+      handler.removeCallbacksAndMessages(null)
+      return
+    }
+
+    if (sourceEvent.actionMasked == MotionEvent.ACTION_UP) {
       currentPointers--
 
       handler.removeCallbacksAndMessages(null)
@@ -160,6 +163,11 @@ class LongPressGestureHandler(context: Context) : GestureHandler() {
       }
     }
   }
+
+  // A mouse reports ACTION_UP after ACTION_BUTTON_RELEASE, and only ACTION_UP lifts the tracked
+  // pointer, so the gesture ends on it like it does for touch.
+  private fun isMouseUpAfterBegin(sourceEvent: MotionEvent) =
+    state != STATE_UNDETERMINED && sourceEvent.actionMasked == MotionEvent.ACTION_UP
 
   override fun onStateChange(newState: Int, previousState: Int) {
     handler.removeCallbacksAndMessages(null)
