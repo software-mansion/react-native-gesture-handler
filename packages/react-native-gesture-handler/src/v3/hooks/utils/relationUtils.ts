@@ -33,22 +33,20 @@ function extractHandlerTags(
   return otherTags;
 }
 
-function makeSimultaneousWithSymmetric(
+function forEachSimultaneousList(
   otherHandler: Gesture | Gesture[] | undefined,
-  handlerTag: number
+  callback: (simultaneousHandlers: number[]) => void
 ) {
   if (!otherHandler) {
     return;
   }
 
   const processSingleGesture = (gesture: Gesture) => {
-    const simultaneousHandlers = isComposedGesture(gesture)
-      ? gesture.externalSimultaneousHandlers
-      : gesture.gestureRelations.simultaneousHandlers;
-
-    if (!simultaneousHandlers.includes(handlerTag)) {
-      simultaneousHandlers.push(handlerTag);
-    }
+    callback(
+      isComposedGesture(gesture)
+        ? gesture.externalSimultaneousHandlers
+        : gesture.gestureRelations.simultaneousHandlers
+    );
   };
 
   if (Array.isArray(otherHandler)) {
@@ -56,6 +54,30 @@ function makeSimultaneousWithSymmetric(
   } else {
     processSingleGesture(otherHandler);
   }
+}
+
+export function makeSimultaneousWithSymmetric(
+  otherHandler: Gesture | Gesture[] | undefined,
+  handlerTag: number
+) {
+  forEachSimultaneousList(otherHandler, (simultaneousHandlers) => {
+    if (!simultaneousHandlers.includes(handlerTag)) {
+      simultaneousHandlers.push(handlerTag);
+    }
+  });
+}
+
+export function removeSimultaneousWithSymmetric(
+  otherHandler: Gesture | Gesture[] | undefined,
+  handlerTag: number
+) {
+  forEachSimultaneousList(otherHandler, (simultaneousHandlers) => {
+    const index = simultaneousHandlers.indexOf(handlerTag);
+
+    if (index !== -1) {
+      simultaneousHandlers.splice(index, 1);
+    }
+  });
 }
 
 export function prepareRelations(
