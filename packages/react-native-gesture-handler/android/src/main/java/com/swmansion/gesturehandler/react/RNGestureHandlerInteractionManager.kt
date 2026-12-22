@@ -1,15 +1,16 @@
 package com.swmansion.gesturehandler.react
 
-import android.util.SparseArray
 import com.facebook.react.bridge.ReadableMap
 import com.swmansion.gesturehandler.core.GestureHandler
 import com.swmansion.gesturehandler.core.GestureHandlerInteractionController
 import com.swmansion.gesturehandler.core.NativeViewGestureHandler
+import java.util.concurrent.ConcurrentHashMap
 
 class RNGestureHandlerInteractionManager : GestureHandlerInteractionController {
-  private val waitForRelations = SparseArray<IntArray>()
-  private val simultaneousRelations = SparseArray<IntArray>()
-  private val blockingRelations = SparseArray<IntArray>()
+  // Written from both the native modules thread and the UI thread, read on the UI thread.
+  private val waitForRelations = ConcurrentHashMap<Int, IntArray>()
+  private val simultaneousRelations = ConcurrentHashMap<Int, IntArray>()
+  private val blockingRelations = ConcurrentHashMap<Int, IntArray>()
 
   fun dropRelationsForHandlerWithTag(handlerTag: Int) {
     waitForRelations.remove(handlerTag)
@@ -30,15 +31,15 @@ class RNGestureHandlerInteractionManager : GestureHandlerInteractionController {
     handler.setInteractionController(this)
     if (config.hasKey(KEY_WAIT_FOR)) {
       val tags = convertHandlerTagsArray(config, KEY_WAIT_FOR)
-      waitForRelations.put(handler.tag, tags)
+      waitForRelations[handler.tag] = tags
     }
     if (config.hasKey(KEY_SIMULTANEOUS_HANDLERS)) {
       val tags = convertHandlerTagsArray(config, KEY_SIMULTANEOUS_HANDLERS)
-      simultaneousRelations.put(handler.tag, tags)
+      simultaneousRelations[handler.tag] = tags
     }
     if (config.hasKey(KEY_BLOCKS_HANDLERS)) {
       val tags = convertHandlerTagsArray(config, KEY_BLOCKS_HANDLERS)
-      blockingRelations.put(handler.tag, tags)
+      blockingRelations[handler.tag] = tags
     }
   }
 
