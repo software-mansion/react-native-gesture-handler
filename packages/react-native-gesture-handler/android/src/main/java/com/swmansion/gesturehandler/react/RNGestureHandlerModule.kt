@@ -83,31 +83,44 @@ class RNGestureHandlerModule(reactContext: ReactApplicationContext?) :
     }
   }
 
+  // Module methods run on the native modules thread, while events are dispatched on the UI thread.
+  // Updating an existing handler there would let an event observe a partially applied update, e.g.
+  // the defaults `setConfig` restores before it applies the new config. Always post, so that updates
+  // are applied in the order they were sent.
+  private fun updateHandlerOnUiThread(handlerTag: Int, update: (GestureHandler) -> Unit) {
+    val registry = registry
+    val handler = registry.getHandler(handlerTag) ?: return
+
+    UiThreadUtil.runOnUiThread {
+      // The handler may have been dropped, or replaced by a new one with the same tag, in the meantime.
+      if (registry.getHandler(handlerTag) === handler) {
+        update(handler)
+      }
+    }
+  }
+
   @ReactMethod
   override fun setGestureHandlerConfig(handlerTagDouble: Double, config: ReadableMap) {
-    val handlerTag = handlerTagDouble.toInt()
-    val handler = registry.getHandler(handlerTag) ?: return
-    val factory = RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler) ?: return
-
-    factory.setConfig(handler, config)
+    updateHandlerOnUiThread(handlerTagDouble.toInt()) { handler ->
+      RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler)?.setConfig(handler, config)
+    }
   }
 
   @ReactMethod
   override fun updateGestureHandlerConfig(handlerTagDouble: Double, config: ReadableMap) {
-    val handlerTag = handlerTagDouble.toInt()
-    val handler = registry.getHandler(handlerTag) ?: return
-    val factory = RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler) ?: return
-
-    factory.updateConfig(handler, config)
+    updateHandlerOnUiThread(handlerTagDouble.toInt()) { handler ->
+      RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler)?.updateConfig(handler, config)
+    }
   }
 
   @ReactMethod
   override fun configureRelations(handlerTagDouble: Double, relations: ReadableMap) {
     val handlerTag = handlerTagDouble.toInt()
-    val handler = registry.getHandler(handlerTag) ?: return
 
-    interactionManager.dropRelationsForHandlerWithTag(handlerTag)
-    interactionManager.configureInteractions(handler, relations)
+    updateHandlerOnUiThread(handlerTag) { handler ->
+      interactionManager.dropRelationsForHandlerWithTag(handlerTag)
+      interactionManager.configureInteractions(handler, relations)
+    }
   }
 
   @ReactMethod
