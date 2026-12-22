@@ -168,6 +168,23 @@ export default class GestureHandlerOrchestrator {
 
     this.handlingChangeSemaphore += 1;
 
+    // A handler that got cancelled or failed while awaiting can no longer be
+    // activated by the handler it waits for. Stop treating it as awaiting,
+    // otherwise `cleanupFinishedHandlers` skips it, it stays recorded and it
+    // never begins again. An awaiting handler in `END` is kept, `makeActive`
+    // still sends its events once the other handler fails.
+    if (
+      handler.awaiting &&
+      (newState === State.CANCELLED || newState === State.FAILED)
+    ) {
+      handler.awaiting = false;
+      this.awaitingHandlersTags.delete(handler.handlerTag);
+      // Not spliced, this can run while `awaitingHandlers` is being iterated.
+      this.awaitingHandlers = this.awaitingHandlers.filter(
+        (awaitingHandler) => awaitingHandler !== handler
+      );
+    }
+
     if (this.isFinished(newState)) {
       for (const otherHandler of this.awaitingHandlers) {
         if (
