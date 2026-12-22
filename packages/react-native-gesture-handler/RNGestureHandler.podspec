@@ -6,7 +6,7 @@ is_gh_example_app = ENV["GH_EXAMPLE_APP_NAME"] != nil
 compilation_metadata_dir = "CompilationDatabase"
 compilation_metadata_generation_flag = is_gh_example_app ? '-gen-cdb-fragment-path ' + compilation_metadata_dir : ''
 use_worklets = GestureHandlerUtils.react_native_worklets_supports_stable_api()
-worklets_flag = use_worklets ? '-DRNGH_USE_WORKLETS=1' : ''
+worklets_flag = use_worklets ? '-DRNGH_USE_WORKLETS=1 -DWORKLETS_STABLE_API_TARGET=\\"0.14.0\\"' : ''
 
 Pod::Spec.new do |s|
   # NPM package specification
