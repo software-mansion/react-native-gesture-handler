@@ -42,7 +42,7 @@ import {
 } from 'react-native-gesture-handler';
 
 function List({ children }) {
-  const scrollGesture = useNativeGesture({});
+  const scrollGesture = useNativeGesture({ disallowInterruption: true });
 
   return (
     <GestureDetector gesture={scrollGesture}>
@@ -53,6 +53,10 @@ function List({ children }) {
 ```
 
 The `Native` gesture does not affect scrolling. It only makes the `ScrollView` a gesture that other gestures can refer to. `scrollGesture` is available from the first render, so there is no callback to wait for.
+
+:::caution
+When wrapping a scrollable component with `useNativeGesture`, pass [`disallowInterruption: true`](/docs/gestures/use-native-gesture#disallowinterruption) if it contains Gesture Handler gestures (such as [`Pressable`](/docs/components/pressable)) that scrolling should cancel. Without it, on Android the scroll gesture does not cancel competing child gestures when scrolling starts, which can cause a row's `onPress` to fire on release after a swipe. Leave it at the default (`false`) when another gesture is expected to interrupt an active scroll (as in [ScrollView inside a gesture](#scrollview-inside-a-gesture)). Gesture Handler's own `ScrollView` and `FlatList` set `disallowInterruption: true` automatically.
+:::
 
 ### Which one to choose
 
@@ -93,7 +97,7 @@ function Row({ scrollGesture }) {
 }
 ```
 
-`block` is a many-to-one relation: every row points to the single `ScrollView`, and the list does not have to keep track of its rows. This makes it suitable for lists with a dynamic number of items. The same relation can be set from the other side with [`requireToFail`](/docs/composition/require-to-fail) on the `Native` gesture (`useNativeGesture({ requireToFail: pan })`), which is convenient when there is a single gesture inside the list, created in the same component.
+`block` is a many-to-one relation: every row points to the single `ScrollView`, and the list does not have to keep track of its rows. This makes it suitable for lists with a dynamic number of items. The same relation can be set from the other side with [`requireToFail`](/docs/composition/require-to-fail) on the `Native` gesture (`useNativeGesture({ disallowInterruption: true, requireToFail: pan })`), which is convenient when there is a single gesture inside the list, created in the same component.
 
 Nothing scrolls until the row's gesture activates or fails, so it has to fail quickly on the movement the list owns. This is what `failOffsetY` does in the example above.
 
@@ -142,8 +146,11 @@ function Item({ scrollGesture, scrollEnabled }) {
 
 function Gallery() {
   const scrollEnabled = useSharedValue(true);
-  // highlight-next-line
-  const scrollGesture = useNativeGesture({ enabled: scrollEnabled });
+  const scrollGesture = useNativeGesture({
+    // highlight-next-line
+    enabled: scrollEnabled,
+    disallowInterruption: true,
+  });
 
   return (
     <GestureDetector gesture={scrollGesture}>
@@ -197,7 +204,7 @@ function Card({ children }) {
 }
 ```
 
-A horizontal drag fails the `Pan` after a few points and the list scrolls. A vertical drag activates it, which cancels the `ScrollView` gesture, because the two are not simultaneous. The `Native` gesture on the `ScrollView` is still needed: it makes the scroll a gesture that the outer one can cancel.
+A horizontal drag fails the `Pan` after a few points and the list scrolls. A vertical drag activates it, which cancels the `ScrollView` gesture, because the two are not simultaneous. The `Native` gesture on the `ScrollView` is still needed: it makes the scroll a gesture that the outer one can cancel. Leave [`disallowInterruption`](/docs/gestures/use-native-gesture#disallowinterruption) at its default (`false`) here; setting it to `true` prevents the outer `Pan` from interrupting the `ScrollView` gesture on Android.
 
 For the opposite behavior, where the outer gesture wins and the `ScrollView` scrolls only when it fails, use a relation: `requireToFail` on the `Native` gesture, or `block: scrollGesture` on the outer gesture. Its activation criteria still matter, because the `ScrollView` cannot start until the gesture activates or fails.
 
