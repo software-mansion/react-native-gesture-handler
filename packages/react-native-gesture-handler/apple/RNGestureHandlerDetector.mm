@@ -46,7 +46,7 @@
 {
   if (newWindow == nil) {
     [self detachAllHandlers];
-  } else {
+  } else if (_moduleId != -1) {
     const auto &props = *std::static_pointer_cast<const RNGestureHandlerDetectorProps>(_props);
     [self attachHandlers:props.handlerTags
                 actionType:RNGestureHandlerActionTypeNativeDetector
