@@ -15,6 +15,7 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Choreographer
@@ -611,6 +612,7 @@ class RNGestureHandlerButtonViewManager :
     private var lastEventTime = -1L
     private var lastAction = -1
     private var receivedKeyEvent = false
+    private var isPerformingAccessibilityClick = false
     private var currentAnimator: AnimatorSet? = null
     private var underlayDrawable: PaintDrawable? = null
     private var pressInTimestamp = 0L
@@ -1575,13 +1577,23 @@ class RNGestureHandlerButtonViewManager :
       return super.onKeyUp(keyCode, event)
     }
 
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+      isPerformingAccessibilityClick = action == AccessibilityNodeInfo.ACTION_CLICK && isEnabled
+      return try {
+        super.performAccessibilityAction(action, arguments)
+      } finally {
+        isPerformingAccessibilityClick = false
+      }
+    }
+
     override fun performClick(): Boolean {
       // don't perform click when a child button is pressed (mainly to prevent sound effect of
       // a parent button from playing)
       return if (!isChildTouched()) {
         // Don't activate native handlers when isPressed is true (motion events are passing through)
-        if (context.isScreenReaderOn() && !isPressed) {
+        if ((isPerformingAccessibilityClick || context.isScreenReaderOn()) && !isPressed) {
           RNGestureHandlerRootView.findGestureHandlerRootView(this)?.activateNativeHandlers(this)
+          receivedKeyEvent = false
         } else if (receivedKeyEvent) {
           RNGestureHandlerRootView.findGestureHandlerRootView(this)?.activateNativeHandlers(this)
           receivedKeyEvent = false
