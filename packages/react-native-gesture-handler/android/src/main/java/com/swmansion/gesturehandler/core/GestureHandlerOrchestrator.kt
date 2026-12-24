@@ -682,7 +682,9 @@ class GestureHandlerOrchestrator(
         handlerRegistry.getHandlersForViewWithTag(tagForCoords)?.let {
           synchronized(it) {
             for (handler in it) {
-              if (shouldHandlerSkipHoverEvents(handler, event)) {
+              // A disabled handler never activates, so recording it would only stop an ancestor
+              // button from beginning.
+              if (!handler.isEnabled || shouldHandlerSkipHoverEvents(handler, event)) {
                 continue
               }
 

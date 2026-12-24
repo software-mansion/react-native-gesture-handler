@@ -9,8 +9,17 @@ import {
 
 type Log = (message: string) => void;
 
-function Link({ name, log }: { name: string; log: Log }) {
+function Link({
+  name,
+  enabled,
+  log,
+}: {
+  name: string;
+  enabled?: boolean;
+  log: Log;
+}) {
   const tap = useTapGesture({
+    enabled,
     disableReanimated: true,
     onActivate: () => log(`${name}: link pressed`),
   });
@@ -27,10 +36,12 @@ function Link({ name, log }: { name: string; log: Log }) {
 function Paragraph({
   name,
   translateY,
+  linkEnabled,
   log,
 }: {
   name: string;
   translateY?: number;
+  linkEnabled?: boolean;
   log: Log;
 }) {
   return (
@@ -41,7 +52,7 @@ function Paragraph({
           styles.paragraph,
           translateY !== undefined && { transform: [{ translateY }] },
         ]}>
-        {name} <Link name={name} log={log} /> {name}
+        {name} <Link name={name} enabled={linkEnabled} log={log} /> {name}
       </Text>
     </InterceptingGestureDetector>
   );
@@ -83,6 +94,12 @@ export default function VirtualDetectorOverflow() {
       <View testID="overflow-C-view">
         <Paragraph name="C" translateY={-0.7} log={log} />
       </View>
+
+      <Touchable
+        testID="overflow-D-touchable"
+        onPress={() => log('D: Touchable pressed')}>
+        <Paragraph name="D" translateY={-0.7} linkEnabled={false} log={log} />
+      </Touchable>
     </View>
   );
 }
