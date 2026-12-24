@@ -55,6 +55,7 @@ var cxxSettings: [CXXSetting] = [
 
 if useWorklets {
     cxxSettings.append(.define("RNGH_USE_WORKLETS", to: "1"))
+    cxxSettings.append(.define("WORKLETS_STABLE_API_TARGET", to: "\"0.14.0\""))
 }
 
 let package = Package(

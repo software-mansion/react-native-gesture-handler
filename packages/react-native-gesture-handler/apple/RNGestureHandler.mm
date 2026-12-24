@@ -361,6 +361,7 @@ static NSHashTable<RNGestureHandler *> *allGestureHandlers;
   self.hostDetectorView = nil;
   self.virtualViewTag = nil;
   self.viewTag = nil;
+  self.taggedView = nil;
 
   [self unbindManualActivation];
 }

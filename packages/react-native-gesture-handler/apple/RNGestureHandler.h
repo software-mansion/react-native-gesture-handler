@@ -89,6 +89,8 @@
 @property (nonatomic, weak, nullable) RNGHUIView *hostDetectorView;
 @property (nonatomic, nullable, assign) NSNumber *virtualViewTag;
 @property (nonatomic, copy, nullable) NSNumber *viewTag;
+/// The view registered for `viewTag` when the handler was bound. Fabric may recycle it for another component.
+@property (nonatomic, weak, nullable) RNGHUIView *taggedView;
 @property (nonatomic, readonly) RNGestureHandlerState lastState;
 
 /**

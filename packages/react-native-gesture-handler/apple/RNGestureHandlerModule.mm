@@ -9,6 +9,7 @@
 
 #import <React/RCTBridge+Private.h>
 #import <React/RCTBridge.h>
+#import <React/RCTSurfacePresenterStub.h>
 #import <React/RCTUtils.h>
 #import <ReactCommon/CallInvoker.h>
 #import <ReactCommon/RCTTurboModule.h>
@@ -28,7 +29,7 @@ using namespace gesturehandler;
 using namespace facebook;
 using namespace react;
 
-@interface RNGestureHandlerModule () <RCTTurboModule, RCTTurboModuleWithJSIBindings>
+@interface RNGestureHandlerModule () <RCTTurboModule, RCTTurboModuleWithJSIBindings, RCTSurfacePresenterObserver>
 
 @end
 
@@ -39,13 +40,17 @@ typedef void (^GestureHandlerOperation)(RNGestureHandlerManager *manager);
   NSMutableArray<GestureHandlerOperation> *_operations;
 
   jsi::Runtime *_rnRuntime;
+  id<RCTSurfacePresenterStub> _surfacePresenter;
   int _moduleId;
   bool _uiRuntimeDecorated;
 }
 
 @synthesize viewRegistry_DEPRECATED = _viewRegistry_DEPRECATED;
 
-static std::unordered_map<int, RNGestureHandlerManager *> _managers;
+// Intentionally never destroyed. A static with a destructor is torn down by exit() (e.g. from
+// -[NSApplication terminate:]) while the mounting queue may still be in flushOperations, which
+// reads this map - a use-after-free at quit. The OS reclaims the memory at exit.
+static auto &_managers = *new std::unordered_map<int, RNGestureHandlerManager *>();
 
 + (RNGestureHandlerManager *)handlerManagerForModuleId:(int)moduleId
 {
@@ -66,8 +71,15 @@ RCT_EXPORT_MODULE()
   return YES;
 }
 
+- (void)setSurfacePresenter:(id<RCTSurfacePresenterStub>)surfacePresenter
+{
+  _surfacePresenter = surfacePresenter;
+}
+
 - (void)invalidate
 {
+  [_surfacePresenter removeObserver:self];
+
   RNGestureHandlerManager *handlerManager = [RNGestureHandlerModule handlerManagerForModuleId:_moduleId];
 
   // Clear observations before the entry is nulled - the async drop below keeps the registry
@@ -113,6 +125,12 @@ RCT_EXPORT_MODULE()
   _managers[_moduleId] = [[RNGestureHandlerManager alloc] initWithModuleRegistry:self.moduleRegistry
                                                                     viewRegistry:_viewRegistry_DEPRECATED];
   _operations = [NSMutableArray new];
+  [_surfacePresenter addObserver:self];
+}
+
+- (void)didMountComponentsWithRootTag:(NSInteger)rootTag
+{
+  [[RNGestureHandlerModule handlerManagerForModuleId:_moduleId] reattachHandlersIfNeeded];
 }
 
 - (bool)tryInstallUIRuntimeBindings
@@ -195,9 +213,11 @@ RCT_EXPORT_MODULE()
     }];
   }
 
-  [self.viewRegistry_DEPRECATED addUIBlock:^(RCTViewRegistry *viewRegistry) {
-    [manager reattachHandlersIfNeeded];
-  }];
+  if (_surfacePresenter == nil) {
+    [self.viewRegistry_DEPRECATED addUIBlock:^(RCTViewRegistry *viewRegistry) {
+      [manager reattachHandlersIfNeeded];
+    }];
+  }
 }
 
 - (nonnull NSNumber *)installUIRuntimeBindings

@@ -38,19 +38,19 @@ export interface LegacyPressableProps
    * A gesture object or an array of gesture objects containing the configuration and callbacks to be
    * used with the Pressable's gesture handlers.
    */
-  simultaneousWithExternalGesture?: RelationPropType;
+  simultaneousWithExternalGesture?: RelationPropType | undefined;
 
   /**
    * A gesture object or an array of gesture objects containing the configuration and callbacks to be
    * used with the Pressable's gesture handlers.
    */
-  requireExternalGestureToFail?: RelationPropType;
+  requireExternalGestureToFail?: RelationPropType | undefined;
 
   /**
    * A gesture object or an array of gesture objects containing the configuration and callbacks to be
    * used with the Pressable's gesture handlers.
    */
-  blocksExternalGesture?: RelationPropType;
+  blocksExternalGesture?: RelationPropType | undefined;
 }
 
 export interface PressableProps extends CommonPressableProps {
@@ -58,19 +58,19 @@ export interface PressableProps extends CommonPressableProps {
    * A gesture object or an array of gesture objects containing the configuration and callbacks to be
    * used with the Pressable's gesture handlers.
    */
-  simultaneousWith?: AnyGesture | AnyGesture[];
+  simultaneousWith?: AnyGesture | AnyGesture[] | undefined;
 
   /**
    * A gesture object or an array of gesture objects containing the configuration and callbacks to be
    * used with the Pressable's gesture handlers.
    */
-  requireToFail?: AnyGesture | AnyGesture[];
+  requireToFail?: AnyGesture | AnyGesture[] | undefined;
 
   /**
    * A gesture object or an array of gesture objects containing the configuration and callbacks to be
    * used with the Pressable's gesture handlers.
    */
-  block?: AnyGesture | AnyGesture[];
+  block?: AnyGesture | AnyGesture[] | undefined;
 
   /**
    * When the platform deferred the press, `onPressOut` is held so a quick tap keeps `pressed` for
@@ -88,37 +88,37 @@ interface CommonPressableProps
   /**
    * Called when pointer is hovering over the element.
    */
-  onHoverIn?: null | ((event: PressableEvent) => void);
+  onHoverIn?: null | ((event: PressableEvent) => void) | undefined;
 
   /**
    * Called when pointer stops hovering over the element.
    */
-  onHoverOut?: null | ((event: PressableEvent) => void);
+  onHoverOut?: null | ((event: PressableEvent) => void) | undefined;
 
   /**
    * Called when a single tap gesture is detected.
    */
-  onPress?: null | ((event: PressableEvent) => void);
+  onPress?: null | ((event: PressableEvent) => void) | undefined;
 
   /**
    * Called when a touch is engaged before `onPress`.
    */
-  onPressIn?: null | ((event: PressableEvent) => void);
+  onPressIn?: null | ((event: PressableEvent) => void) | undefined;
 
   /**
    * Called when a touch is released before `onPress`.
    */
-  onPressOut?: null | ((event: PressableEvent) => void);
+  onPressOut?: null | ((event: PressableEvent) => void) | undefined;
 
   /**
    * Called immediately after pointer has been down for at least `delayLongPress` milliseconds (`500` ms by default).
    */
-  onLongPress?: null | ((event: PressableEvent) => void);
+  onLongPress?: null | ((event: PressableEvent) => void) | undefined;
 
   /**
    * A reference to the pressable element.
    */
-  ref?: React.Ref<React.ComponentRef<typeof View>>;
+  ref?: React.Ref<React.ComponentRef<typeof View>> | undefined;
 
   /**
    * Either children or a render prop that receives a boolean reflecting whether
@@ -132,7 +132,7 @@ interface CommonPressableProps
    * Whether a press gesture can be interrupted by a parent gesture such as a
    * scroll event. Defaults to true.
    */
-  cancelable?: null | boolean;
+  cancelable?: null | boolean | undefined;
 
   /**
    * Duration to wait after hover in before calling `onHoverIn`.
@@ -140,7 +140,7 @@ interface CommonPressableProps
    *
    * NOTE: not present in RN docs
    */
-  delayHoverIn?: number | null;
+  delayHoverIn?: number | null | undefined;
 
   /**
    * Duration to wait after hover out before calling `onHoverOut`.
@@ -148,45 +148,45 @@ interface CommonPressableProps
    *
    * NOTE: not present in RN docs
    */
-  delayHoverOut?: number | null;
+  delayHoverOut?: number | null | undefined;
 
   /**
    * Duration (in milliseconds) from `onPressIn` before `onLongPress` is called. Default value is `500` ms.
    */
-  delayLongPress?: null | number;
+  delayLongPress?: null | number | undefined;
 
   /**
    * Whether the press behavior is disabled.
    */
-  disabled?: null | boolean;
+  disabled?: null | boolean | undefined;
 
   /**
    * Additional distance outside of this view in which a press is detected.
    */
-  hitSlop?: null | Insets | number;
+  hitSlop?: null | Insets | number | undefined;
 
   /**
    * Additional distance outside of this view in which a touch is considered a
    * press before `onPressOut` is triggered.
    */
-  pressRetentionOffset?: null | Insets | number;
+  pressRetentionOffset?: null | Insets | number | undefined;
 
   /**
    * If true, doesn't play system sound on touch.
    * @platform android
    */
-  android_disableSound?: null | boolean;
+  android_disableSound?: null | boolean | undefined;
 
   /**
    * Enables the Android ripple effect and configures its color.
    * @platform android
    */
-  android_ripple?: null | PressableAndroidRippleConfig;
+  android_ripple?: null | PressableAndroidRippleConfig | undefined;
 
   /**
    * Used only for documentation or testing (e.g. snapshot testing).
    */
-  testOnly_pressed?: null | boolean;
+  testOnly_pressed?: null | boolean | undefined;
 
   /**
    * Either view styles or a function that receives a boolean reflecting whether
@@ -199,10 +199,10 @@ interface CommonPressableProps
   /**
    * Duration (in milliseconds) to wait after press down before calling onPressIn.
    */
-  unstable_pressDelay?: number;
+  unstable_pressDelay?: number | undefined;
 
   /**
    * @deprecated This property is no longer used, and will be removed in the future.
    */
-  dimensionsAfterResize?: PressableDimensions;
+  dimensionsAfterResize?: PressableDimensions | undefined;
 }

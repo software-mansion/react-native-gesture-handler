@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import clsx from 'clsx';
-import styles from './styles.module.css';
 import TestimonialItem from '@site/src/components/Testimonials/TestimonialItem';
+import clsx from 'clsx';
+import React, { useEffect, useState } from 'react';
+
+import styles from './styles.module.css';
 
 const items = [
   {
@@ -11,7 +12,7 @@ const items = [
     link: 'https://twitter.com/mrousavy/status/1754909520571019756',
     image: {
       alt: 'marc rousavy',
-      src: 'https://pbs.twimg.com/profile_images/1713946397391667200/l-LXWNl2_400x400.jpg',
+      src: '/img/testimonials/mrousavy.jpg',
     },
   },
   {
@@ -21,7 +22,7 @@ const items = [
     link: 'https://twitter.com/alotoronto/status/1754905332709576823',
     image: {
       alt: 'andrew lo',
-      src: 'https://pbs.twimg.com/profile_images/870388069819707393/WSdiZCDG_400x400.jpg',
+      src: '/img/testimonials/alotoronto.jpg',
     },
   },
   {
@@ -30,7 +31,7 @@ const items = [
     link: 'https://twitter.com/gorhom/status/1754974706782896465',
     image: {
       alt: 'mo gorhom',
-      src: 'https://pbs.twimg.com/profile_images/1699071865996869632/R09iQ1T5_400x400.jpg',
+      src: '/img/testimonials/gorhom.jpg',
     },
   },
   {
@@ -39,7 +40,7 @@ const items = [
     link: 'https://twitter.com/bran_aust/status/1754907731536863670',
     image: {
       alt: 'brandon austin',
-      src: 'https://pbs.twimg.com/profile_images/1886569538356977664/HSO3O8hT_400x400.jpg',
+      src: '/img/testimonials/bran_aust.jpg',
     },
   },
 ];
