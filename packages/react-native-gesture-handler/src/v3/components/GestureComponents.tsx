@@ -1,7 +1,9 @@
 import type { PropsWithChildren, ReactElement } from 'react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type {
   FlatListProps as RNFlatListProps,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   RefreshControlProps as RNRefreshControlProps,
   ScrollViewProps as RNScrollViewProps,
   SwitchProps as RNSwitchProps,
@@ -65,8 +67,11 @@ export const ScrollView = (
     refreshControl,
     onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER,
     keyboardShouldPersistTaps,
+    onScrollBeginDrag,
     ...rest
   } = props;
+
+  const observedScrollSinceBecomingResponder = useRef(false);
 
   const [scrollGesture, setScrollGesture] = useState<NativeGesture | null>(
     null
@@ -81,14 +86,29 @@ export const ScrollView = (
     });
   };
 
+  const handleScrollBeginDrag = (
+    event: NativeSyntheticEvent<NativeScrollEvent>
+  ) => {
+    observedScrollSinceBecomingResponder.current = true;
+    onScrollBeginDrag?.(event);
+  };
+
   return (
     <ScrollViewResponderProvider
       keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-      disableScrollViewPanResponder={rest.disableScrollViewPanResponder}>
+      disableScrollViewPanResponder={rest.disableScrollViewPanResponder}
+      observedScrollSinceBecomingResponder={
+        observedScrollSinceBecomingResponder
+      }>
       <GHScrollView
         {...rest}
         ref={props.ref}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+        onScrollBeginDrag={
+          keyboardShouldPersistTaps === 'handled'
+            ? handleScrollBeginDrag
+            : onScrollBeginDrag
+        }
         // In 'handled' mode the provider above owns the keyboard dismissal, so
         // RN's own responder claim is disabled to let unclaimed taps bubble up
         // to it. Children stay untouched for `stickyHeaderIndices` (#4328).
