@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { StyleSheet, Text } from 'react-native';
-import { withSpring } from 'react-native-reanimated';
+import type { MeasuredDimensions } from 'react-native-reanimated';
+import { measure, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import GestureHandlerRootView from '../components/GestureHandlerRootView';
@@ -10,7 +11,9 @@ import type {
   SwipeableMethods,
   SwipeableProps,
 } from '../components/ReanimatedSwipeable';
-import ReanimatedSwipeable from '../components/ReanimatedSwipeable';
+import ReanimatedSwipeable, {
+  SwipeDirection,
+} from '../components/ReanimatedSwipeable';
 import { createGestureController } from '../jestUtils';
 import RNGestureHandlerModule from '../RNGestureHandlerModule';
 import type * as Gestures from '../v3/hooks/gestures';
@@ -49,7 +52,7 @@ jest.mock('react-native-reanimated', () => {
     createAnimatedComponent: (component: unknown) => component,
     interpolate: (value: number) => value,
     isSharedValue: () => false,
-    measure: () => ({ pageX: 0 }),
+    measure: jest.fn(() => ({ pageX: 0 })),
     ReduceMotion: { System: 'system' },
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     useAnimatedRef: () => ReactActual.useRef(null),
@@ -247,7 +250,7 @@ describe('ReanimatedSwipeable release and action panes', () => {
     }
   }
 
-  function renderRow() {
+  function renderRow(props: Partial<SwipeableProps> = {}) {
     const swipeableRef = React.createRef<SwipeableMethods>();
     const row = () => (
       <GestureHandlerRootView>
@@ -255,7 +258,8 @@ describe('ReanimatedSwipeable release and action panes', () => {
           ref={swipeableRef}
           renderLeftActions={() => <Text>Archive</Text>}
           renderRightActions={() => <Text>Delete</Text>}
-          {...callbacks}>
+          {...callbacks}
+          {...props}>
           <Text style={{ backgroundColor: 'rgba(255, 255, 255, 0.35)' }}>
             Row
           </Text>
@@ -362,5 +366,95 @@ describe('ReanimatedSwipeable release and action panes', () => {
     expect(callbacks.onSwipeableOpen).toHaveBeenCalledTimes(1);
     expect(callbacks.onSwipeableWillClose).not.toHaveBeenCalled();
     expect(callbacks.onSwipeableClose).not.toHaveBeenCalled();
+  });
+
+  function mockLeftActionsWidth(width: number) {
+    jest
+      .mocked(measure)
+      .mockReturnValueOnce({ pageX: width } as MeasuredDimensions);
+  }
+
+  test.each([
+    ['right', SwipeDirection.RIGHT, 20],
+    ['left', SwipeDirection.LEFT, -20],
+  ])(
+    'reports an opening drag to the %s once when the first update has no translation',
+    async (_name, direction, translationX) => {
+      const onSwipeableOpenStartDrag = jest.fn();
+      const { pan } = renderRow({ onSwipeableOpenStartDrag });
+      mockLeftActionsWidth(100);
+
+      pan.begin();
+      pan.activate({ translationX: 0 });
+      pan.update({ translationX: 0 });
+      await flushNativeOps();
+      expect(onSwipeableOpenStartDrag).not.toHaveBeenCalled();
+
+      pan.update({ translationX });
+      await flushNativeOps();
+      expect(onSwipeableOpenStartDrag).toHaveBeenCalledTimes(1);
+      expect(onSwipeableOpenStartDrag).toHaveBeenCalledWith(direction);
+
+      pan.update({ translationX: translationX * 10 });
+      pan.end({ translationX: translationX * 10 });
+      await flushNativeOps();
+
+      expect(onSwipeableOpenStartDrag).toHaveBeenCalledTimes(1);
+      expect(callbacks.onSwipeableOpen).toHaveBeenCalledWith(direction);
+    }
+  );
+
+  test.each([
+    ['right', SwipeDirection.RIGHT, 4000],
+    ['left', SwipeDirection.LEFT, -4000],
+  ])(
+    'reports an opening drag to the %s on release when there was no translation',
+    async (_name, direction, velocityX) => {
+      const onSwipeableOpenStartDrag = jest.fn();
+      const { pan } = renderRow({ onSwipeableOpenStartDrag });
+      mockLeftActionsWidth(100);
+
+      pan.begin();
+      pan.activate({ translationX: 0 });
+      pan.end({ translationX: 0, velocityX });
+      await flushNativeOps();
+
+      expect(onSwipeableOpenStartDrag).toHaveBeenCalledTimes(1);
+      expect(onSwipeableOpenStartDrag).toHaveBeenCalledWith(direction);
+      expect(callbacks.onSwipeableOpen).toHaveBeenCalledWith(direction);
+    }
+  );
+
+  test('does not report an opening drag when the row was not moved and stays closed', async () => {
+    const onSwipeableOpenStartDrag = jest.fn();
+    const { pan } = renderRow({ onSwipeableOpenStartDrag });
+    mockLeftActionsWidth(100);
+
+    pan.begin();
+    pan.activate({ translationX: 0 });
+    pan.update({ translationX: 0 });
+    pan.end({ translationX: 0, velocityX: 0 });
+    await flushNativeOps();
+
+    expect(onSwipeableOpenStartDrag).not.toHaveBeenCalled();
+    expect(callbacks.onSwipeableClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('reports a closing drag on the first update', async () => {
+    const onSwipeableCloseStartDrag = jest.fn();
+    const { pan, swipeableRef } = renderRow({ onSwipeableCloseStartDrag });
+
+    swipeableRef.current?.openRight();
+    await flushNativeOps();
+
+    pan.begin();
+    pan.activate({ translationX: 0 });
+    pan.update({ translationX: 0 });
+    await flushNativeOps();
+
+    expect(onSwipeableCloseStartDrag).toHaveBeenCalledTimes(1);
+    expect(onSwipeableCloseStartDrag).toHaveBeenCalledWith(
+      SwipeDirection.RIGHT
+    );
   });
 });
