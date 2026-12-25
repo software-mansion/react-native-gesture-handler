@@ -1011,7 +1011,8 @@ class GestureHandlerOrchestrator(
 
       // TODO: this is not an ideal solution as we only consider ViewGroups that has no background set
       // TODO: ideally we should determine the pixel color under the given coordinates and return
-      val isLeaf = view !is ViewGroup
+      // A `ReactCompoundView` draws its own content. `Text` is one, and also a ViewGroup since React Native 0.89.
+      val isLeaf = view !is ViewGroup || view is ReactCompoundView
       val isNotTransparent = view.getBackground() != null
       val isDirectDetectorChild = view.parent is RNGestureHandlerDetectorView
       val isPointInView = isTransformedTouchPointInView(coords[0], coords[1], view)
