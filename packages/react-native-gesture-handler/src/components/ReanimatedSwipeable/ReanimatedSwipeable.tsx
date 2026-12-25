@@ -160,6 +160,8 @@ const Swipeable = (props: SwipeableProps) => {
   // dispatched, or `null` when there is none.
   const pendingEndFromState = useSharedValue<number | null>(null);
 
+  const dragStarted = useSharedValue<boolean>(false);
+
   const updateAnimatedEvent = useCallback(() => {
     'worklet';
 
@@ -540,6 +542,13 @@ const Swipeable = (props: SwipeableProps) => {
         } else if (translationX < -rightThresholdProp) {
           toValue = -rightWidth.value;
         }
+
+        if (toValue !== 0 && !dragStarted.value && onSwipeableOpenStartDrag) {
+          scheduleOnRN(
+            onSwipeableOpenStartDrag,
+            toValue > 0 ? SwipeDirection.RIGHT : SwipeDirection.LEFT
+          );
+        }
       } else if (rowState.value === 1) {
         // Swiped to left
         if (translationX > -leftThresholdProp) {
@@ -556,9 +565,11 @@ const Swipeable = (props: SwipeableProps) => {
     },
     [
       animateRow,
+      dragStarted,
       friction,
       leftThreshold,
       leftWidth,
+      onSwipeableOpenStartDrag,
       rightThreshold,
       rightWidth,
       rowState,
@@ -570,8 +581,6 @@ const Swipeable = (props: SwipeableProps) => {
     'worklet';
     animateRow(0);
   }, [animateRow]);
-
-  const dragStarted = useSharedValue<boolean>(false);
 
   const handleFinalize = useCallback(() => {
     'worklet';
@@ -592,7 +601,10 @@ const Swipeable = (props: SwipeableProps) => {
               ? SwipeDirection.RIGHT
               : SwipeDirection.LEFT;
 
-      if (!dragStarted.value) {
+      if (
+        !dragStarted.value &&
+        (rowState.value !== 0 || event.translationX !== 0)
+      ) {
         dragStarted.value = true;
         if (rowState.value === 0 && onSwipeableOpenStartDrag) {
           scheduleOnRN(onSwipeableOpenStartDrag, direction);
