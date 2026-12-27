@@ -102,7 +102,8 @@ static const NSTimeInterval pointerStoppedInterval = 0.04;
 #if !TARGET_OS_OSX && !TARGET_OS_TV
 - (void)tryUpdateStylusData:(UIEvent *)event
 {
-  // The Pencil touch among this recognizer's own touches: a touch elsewhere on the screen must not hide it.
+  // Only a Pencil among this recognizer's own touches counts: a touch elsewhere on the screen must neither hide it
+  // nor stand in for it, so there is no fallback to `allTouches`.
   UITouch *touch = nil;
   for (UITouch *candidate in [event touchesForGestureRecognizer:self]) {
     if (candidate.type == UITouchTypePencil) {
@@ -111,12 +112,10 @@ static const NSTimeInterval pointerStoppedInterval = 0.04;
     }
   }
   if (touch == nil) {
-    touch = [[event allTouches] anyObject];
+    return;
   }
 
-  if (touch.type != UITouchTypePencil) {
-    return;
-  } else if (_stylusData == nil) {
+  if (_stylusData == nil) {
     _stylusData = [[RNGHStylusData alloc] init];
   }
 
