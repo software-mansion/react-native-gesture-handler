@@ -49,6 +49,9 @@
 @implementation RNBetterLongPressGestureRecognizer {
   __weak RNGestureHandler *_gestureHandler;
   CGPoint _initPosition;
+#if TARGET_OS_OSX
+  NSEvent *_lastMouseEvent;
+#endif
 }
 
 - (id)initWithGestureHandler:(RNGestureHandler *)gestureHandler
@@ -135,8 +138,21 @@
 }
 
 #else
+// AppKit's locationInView: returns (0, 0) for this recognizer, so the long press was reported at
+// the view's origin and moving the pointer never exceeded allowableMovement: a slow drag ended in a
+// long press. Read the position from the mouse event being handled instead.
+- (NSPoint)locationInView:(NSView *)view
+{
+  if (_lastMouseEvent == nil) {
+    return [super locationInView:view];
+  }
+  NSPoint locationInWindow = _lastMouseEvent.locationInWindow;
+  return view == nil ? locationInWindow : [view convertPoint:locationInWindow fromView:nil];
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   self.state = NSGestureRecognizerStateBegan;
   startTime = CACurrentMediaTime();
 
@@ -162,6 +178,7 @@
 
 - (void)mouseDragged:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [_gestureHandler.pointerTracker touchesMoved:[NSSet setWithObject:event] withEvent:event];
 
   if (block == nil) {
@@ -179,6 +196,7 @@
 
 - (void)mouseUp:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [_gestureHandler.pointerTracker touchesEnded:[NSSet setWithObject:event] withEvent:event];
 
   if (block) {
@@ -207,6 +225,9 @@
 {
   [self triggerActionFromReset];
   [_gestureHandler.pointerTracker reset];
+#if TARGET_OS_OSX
+  _lastMouseEvent = nil;
+#endif
 
   [super reset];
   [_gestureHandler reset];
