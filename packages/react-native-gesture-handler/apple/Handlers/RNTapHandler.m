@@ -44,6 +44,9 @@
   // (during a drag or momentum deceleration). dispatch_after fires regardless of run loop mode, so the
   // tap can still fail/finalize on time while a list is scrolling. See issue #3471.
   NSMutableArray<dispatch_block_t> *_pendingCancellations;
+#if TARGET_OS_OSX
+  NSEvent *_lastMouseEvent;
+#endif
 }
 
 static const NSUInteger defaultNumberOfTaps = 1;
@@ -184,8 +187,21 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
 }
 
 #if TARGET_OS_OSX
+// AppKit's locationInView: returns (0, 0) for this recognizer, so every tap was reported at the
+// view's origin and moving the pointer never exceeded maxDist, maxDeltaX or maxDeltaY. Read the
+// position from the mouse event being handled instead.
+- (NSPoint)locationInView:(NSView *)view
+{
+  if (_lastMouseEvent == nil) {
+    return [super locationInView:view];
+  }
+  NSPoint locationInWindow = _lastMouseEvent.locationInWindow;
+  return view == nil ? locationInWindow : [view convertPoint:locationInWindow fromView:nil];
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [_gestureHandler setCurrentPointerTypeToMouse];
   [super mouseDown:event];
   [self interactionsBegan:[NSSet setWithObject:event] withEvent:event];
@@ -193,30 +209,35 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
 
 - (void)rightMouseDown:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [super rightMouseDown:event];
   [self interactionsBegan:[NSSet setWithObject:event] withEvent:event];
 }
 
 - (void)mouseDragged:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [super mouseDragged:event];
   [self interactionsMoved:[NSSet setWithObject:event] withEvent:event];
 }
 
 - (void)rightMouseDragged:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [super rightMouseDragged:event];
   [self interactionsMoved:[NSSet setWithObject:event] withEvent:event];
 }
 
 - (void)mouseUp:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [super mouseUp:event];
   [self interactionsEnded:[NSSet setWithObject:event] withEvent:event];
 }
 
 - (void)rightMouseUp:(NSEvent *)event
 {
+  _lastMouseEvent = event;
   [super rightMouseUp:event];
   [self interactionsEnded:[NSSet setWithObject:event] withEvent:event];
 }
@@ -289,6 +310,9 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
   [self cancelPendingCancellations];
   _tapsSoFar = 0;
   _maxNumberOfTouches = 0;
+#if TARGET_OS_OSX
+  _lastMouseEvent = nil;
+#endif
   self.enabled = _gestureHandler.enabled;
   [super reset];
   [_gestureHandler reset];
