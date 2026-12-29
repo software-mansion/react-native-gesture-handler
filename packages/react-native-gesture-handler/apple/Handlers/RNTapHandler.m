@@ -37,7 +37,10 @@
   __weak RNGestureHandler *_gestureHandler;
   NSUInteger _tapsSoFar;
   CGPoint _initPosition;
+  CGPoint _translation;
+  NSInteger _activePointers;
   NSInteger _maxNumberOfTouches;
+  NSInteger _maxActivePointersInTap;
   // Pending `cancel` invocations scheduled via dispatch_after. We use dispatch blocks instead of
   // performSelector:afterDelay: because the latter schedules its timer in NSDefaultRunLoopMode only,
   // which means it is starved while a sibling UIScrollView keeps the run loop in UITrackingRunLoopMode
@@ -95,6 +98,14 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
   [_gestureHandler handleGesture:self fromReset:NO fromManualStateChange:NO];
 }
 
+- (void)triggerActionWithMostPointers
+{
+  if (_activePointers >= _maxActivePointersInTap) {
+    _maxActivePointersInTap = _activePointers;
+    [self triggerAction];
+  }
+}
+
 - (void)triggerActionFromReset
 {
   [_gestureHandler handleGesture:self fromReset:YES fromManualStateChange:NO];
@@ -125,33 +136,37 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
     _initPosition = [self locationInView:self.view.window];
 #endif
   }
-  _tapsSoFar++;
-  if (_tapsSoFar) {
+  if (_activePointers == 0) {
+    _tapsSoFar++;
+    _maxActivePointersInTap = 0;
+    _translation = [self translationInView];
     [self cancelPendingCancellations];
+    if (!isnan(_maxDuration)) {
+      [self scheduleCancelAfterDelay:_maxDuration];
+    }
   }
+  _activePointers += [touches count];
+#if TARGET_OS_OSX
   NSInteger numberOfTouches = [touches count];
+#else
+  NSInteger numberOfTouches = _activePointers;
+#endif
   if (numberOfTouches > _maxNumberOfTouches) {
     _maxNumberOfTouches = numberOfTouches;
   }
-  if (!isnan(_maxDuration)) {
-    [self scheduleCancelAfterDelay:_maxDuration];
-  }
   self.state = UIGestureRecognizerStatePossible;
-  [self triggerAction];
+  [self triggerActionWithMostPointers];
 }
 
 - (void)interactionsMoved:(NSSet *)touches withEvent:(UIEvent *)event
 {
   [_gestureHandler.pointerTracker touchesMoved:touches withEvent:event];
 
-  NSInteger numberOfTouches = [touches count];
-  if (numberOfTouches > _maxNumberOfTouches) {
-    _maxNumberOfTouches = numberOfTouches;
-  }
-
   if (self.state != UIGestureRecognizerStatePossible) {
     return;
   }
+
+  [self updateTranslationWithTouches:touches];
 
   if ([self shouldFailUnderCustomCriteria]) {
     self.state = UIGestureRecognizerStateFailed;
@@ -159,12 +174,17 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
   }
 
   self.state = UIGestureRecognizerStatePossible;
-  [self triggerAction];
+  [self triggerActionWithMostPointers];
 }
 
 - (void)interactionsEnded:(NSSet *)touches withEvent:(UIEvent *)event
 {
   [_gestureHandler.pointerTracker touchesEnded:touches withEvent:event];
+
+  _activePointers = MAX(0, _activePointers - (NSInteger)[touches count]);
+  if (_activePointers > 0) {
+    return;
+  }
 
   [self cancelPendingCancellations];
 
@@ -259,6 +279,20 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
   return CGPointMake(currentPosition.x - _initPosition.x, currentPosition.y - _initPosition.y);
 }
 
+- (void)updateTranslationWithTouches:(NSSet *)touches
+{
+#if TARGET_OS_OSX
+  _translation = [self translationInView];
+#else
+  for (UITouch *touch in touches) {
+    CGPoint position = [touch locationInView:self.view.window];
+    CGPoint previousPosition = [touch previousLocationInView:self.view.window];
+    _translation.x += (position.x - previousPosition.x) / _activePointers;
+    _translation.y += (position.y - previousPosition.y) / _activePointers;
+  }
+#endif
+}
+
 - (BOOL)shouldFailUnderCustomCriteria
 {
   if (_gestureHandler.shouldCancelWhenOutside) {
@@ -267,7 +301,7 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
     }
   }
 
-  CGPoint trans = [self translationInView];
+  CGPoint trans = _translation;
   if (TEST_MAX_IF_NOT_NAN(fabs(trans.x), _maxDeltaX)) {
     return YES;
   }
@@ -288,6 +322,7 @@ static const NSTimeInterval defaultMaxDuration = 0.5;
 
   [self cancelPendingCancellations];
   _tapsSoFar = 0;
+  _activePointers = 0;
   _maxNumberOfTouches = 0;
   self.enabled = _gestureHandler.enabled;
   [super reset];
