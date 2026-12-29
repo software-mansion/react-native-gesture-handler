@@ -189,7 +189,9 @@ class RNGestureHandlerRootHelper(private val context: ReactContext, wrappedView:
     orchestrator!!.onTouchEvent(event)
     passingTouch = false
 
-    return shouldIntercept
+    // A CANCEL from the system (e.g. its back gesture taking over) also sets `shouldIntercept`. Let it
+    // through: views that handle touches in `dispatchTouchEvent`, like Compose's, would miss it otherwise.
+    return shouldIntercept && event.actionMasked != MotionEvent.ACTION_CANCEL
   }
 
   fun activateNativeHandlers(view: View) {
