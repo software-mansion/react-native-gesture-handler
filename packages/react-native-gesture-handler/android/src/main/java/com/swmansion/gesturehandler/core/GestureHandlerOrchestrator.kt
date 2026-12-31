@@ -802,17 +802,38 @@ class GestureHandlerOrchestrator(
     val activeHandlers = gestureHandlers.filter { it.isActive }
     val cancelEvent = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
 
+    val drivenViews = viewsToCancel.filter { isViewDrivenByActiveNativeGesture(it, activeHandlers) }
+
     for (view in viewsToCancel) {
-      if (view === wrapperView || isViewDrivenByActiveNativeGesture(view, activeHandlers)) {
+      if (view === wrapperView || view in drivenViews) {
         continue
       }
-      view.onTouchEvent(cancelEvent)
+      // `dispatchTouchEvent` may pass the CANCEL on to the children, so it can't be used above a view
+      // that is still driven by its native gesture.
+      if (handlesTouchesOnlyInDispatch(view) && drivenViews.none { isDescendantOf(it, view) }) {
+        view.dispatchTouchEvent(cancelEvent)
+      } else {
+        view.onTouchEvent(cancelEvent)
+      }
       view.stopNestedScroll()
     }
 
     cancelEvent.recycle()
     viewsToCancel.clear()
   }
+
+  // Whether the view overrides `dispatchTouchEvent` but not `onTouchEvent`, so a CANCEL sent to the
+  // latter is lost. This is how `AndroidComposeView`, the view behind every Compose hierarchy, works.
+  private fun handlesTouchesOnlyInDispatch(view: View): Boolean {
+    val viewClass = view.javaClass
+    val dispatchOwner = viewClass.getMethod("dispatchTouchEvent", MotionEvent::class.java).declaringClass
+    val touchOwner = viewClass.getMethod("onTouchEvent", MotionEvent::class.java).declaringClass
+
+    return dispatchOwner != View::class.java && dispatchOwner != ViewGroup::class.java && touchOwner == View::class.java
+  }
+
+  private fun isDescendantOf(view: View, ancestor: View) =
+    generateSequence(view.parent) { it.parent }.any { it === ancestor }
 
   // Whether the view's touch is still owned by a NativeViewGestureHandler that survived arbitration.
   // Only those are fed through `onTouchEvent`, so only those break if cancelled. Other handlers are
