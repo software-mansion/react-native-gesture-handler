@@ -17,12 +17,14 @@ import GestureHandlerRootView from '../components/GestureHandlerRootView';
 import { fireGestureHandler, getByGestureTestId } from '../jestUtils';
 import { State } from '../State';
 import {
+  FlatList,
   Pressable,
   RectButton,
   RefreshControl,
   ScrollView,
   Touchable,
 } from '../v3/components';
+import { FlatList as WebFlatList } from '../v3/components/GestureComponents.web';
 import {
   GestureDetector,
   InterceptingGestureDetector,
@@ -376,6 +378,38 @@ describe('[API v3] Components', () => {
     });
 
     expect(pressFn).toHaveBeenCalledTimes(1);
+  });
+
+  describe('FlatList', () => {
+    test.each([
+      ['native', FlatList],
+      ['web', WebFlatList as typeof FlatList],
+    ])(
+      'passes web style props to the detector of its scroll view (%s)',
+      async (_, List) => {
+        const { UNSAFE_getByType } = render(
+          <GestureHandlerRootView>
+            <List
+              data={['item']}
+              renderItem={({ item }) => <Text>{item}</Text>}
+              userSelect="auto"
+              touchAction="pan-y"
+              enableContextMenu
+            />
+          </GestureHandlerRootView>
+        );
+
+        await act(flushImmediate);
+
+        expect(
+          UNSAFE_getByType(InterceptingGestureDetector).props
+        ).toMatchObject({
+          userSelect: 'auto',
+          touchAction: 'pan-y',
+          enableContextMenu: true,
+        });
+      }
+    );
   });
 
   describe('ScrollView', () => {
