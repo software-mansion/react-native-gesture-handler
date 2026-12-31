@@ -1,4 +1,8 @@
 import type {
+  TouchAction,
+  UserSelect,
+} from '../../handlers/gestureHandlerCommon';
+import type {
   NativeGesture,
   NativeGestureNativeProperties,
   NativeHandlerData,
@@ -16,6 +20,13 @@ export type WrapperSpecificProperties<T = unknown> = {
   ) => void;
 };
 
+// Web only. The detector applies these to the wrapped view.
+export type WrapperDetectorProperties = {
+  userSelect?: UserSelect | undefined;
+  touchAction?: TouchAction | undefined;
+  enableContextMenu?: boolean | undefined;
+};
+
 // Wrapped components always run their callbacks on the JS thread, so the
 // Reanimated-only config has no effect on them.
 export type NativeWrapperProperties<T = unknown> = Omit<
@@ -25,4 +36,5 @@ export type NativeWrapperProperties<T = unknown> = Omit<
   GestureCallbacks<NativeHandlerData> &
   NativeGestureNativeProperties &
   ExternalRelations &
+  WrapperDetectorProperties &
   WrapperSpecificProperties<T>;
