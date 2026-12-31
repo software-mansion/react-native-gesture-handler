@@ -5,7 +5,13 @@ import {
   screen,
 } from '@testing-library/react-native';
 import { act } from 'react';
-import { Keyboard, Text, TextInput, View } from 'react-native';
+import {
+  Keyboard,
+  ScrollView as RNScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import GestureHandlerRootView from '../components/GestureHandlerRootView';
 import { fireGestureHandler, getByGestureTestId } from '../jestUtils';
@@ -373,6 +379,30 @@ describe('[API v3] Components', () => {
   });
 
   describe('ScrollView', () => {
+    test('passes web style props to its detector instead of the scroll view', async () => {
+      const { UNSAFE_getByType } = render(
+        <GestureHandlerRootView>
+          <ScrollView userSelect="auto" touchAction="pan-y" enableContextMenu />
+        </GestureHandlerRootView>
+      );
+
+      await act(flushImmediate);
+
+      const domProps = {
+        userSelect: 'auto',
+        touchAction: 'pan-y',
+        enableContextMenu: true,
+      };
+
+      expect(UNSAFE_getByType(InterceptingGestureDetector).props).toMatchObject(
+        domProps
+      );
+      const scrollViewProps = UNSAFE_getByType(RNScrollView).props;
+      Object.keys(domProps).forEach((prop) =>
+        expect(scrollViewProps).not.toHaveProperty(prop)
+      );
+    });
+
     test('claims the responder on scroll only while a touch is active for keyboardShouldPersistTaps handled', async () => {
       const { UNSAFE_getAllByType } = render(
         <GestureHandlerRootView>

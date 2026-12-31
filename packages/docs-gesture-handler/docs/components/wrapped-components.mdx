@@ -59,6 +59,16 @@ Components listed below come with a pre-applied `Native` gesture.
 - `TextInput`
 - `Switch`
 
+## Web style props
+
+On web, these components accept the [`userSelect`](/docs/core-components/gesture-detector#userselect-w) and [`enableContextMenu`](/docs/core-components/gesture-detector#enablecontextmenu-w) props of `GestureDetector`. For example, text inside a `ScrollView` can't be selected by default. To allow it, set `userSelect`:
+
+```tsx
+<ScrollView userSelect="auto">
+  <Text>This text can be selected</Text>
+</ScrollView>
+```
+
 ## onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER
 
 :::danger

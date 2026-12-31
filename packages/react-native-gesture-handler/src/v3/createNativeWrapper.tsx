@@ -25,8 +25,14 @@ export default function createNativeWrapper<TRef = unknown, TProps = unknown>(
   const ComponentWrapper = (
     props: TProps & NativeWrapperProperties<TRef | null>
   ) => {
-    const { ref, onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER, ...restProps } =
-      props;
+    const {
+      ref,
+      onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER,
+      userSelect,
+      touchAction,
+      enableContextMenu,
+      ...restProps
+    } = props;
     // Filter out props that should be passed to gesture handler wrapper
     const { gestureHandlerProps, childProps } = Object.keys(restProps).reduce(
       (res, key) => {
@@ -75,7 +81,11 @@ export default function createNativeWrapper<TRef = unknown, TProps = unknown>(
           : NativeDetector;
 
     return (
-      <DetectorComponent gesture={native}>
+      <DetectorComponent
+        gesture={native}
+        userSelect={userSelect}
+        touchAction={touchAction}
+        enableContextMenu={enableContextMenu}>
         <Component {...childProps} ref={ref} />
       </DetectorComponent>
     );
