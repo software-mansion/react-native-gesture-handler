@@ -730,6 +730,72 @@ describe('External relations cleanup', () => {
 
     expect(pan2.gestureRelations.simultaneousHandlers).toStrictEqual([tag]);
   });
+
+  test.each(['single', 'composed'])(
+    'keeps the tag that the other gesture declares itself (%s)',
+    (kind) => {
+      const { result, rerender, unmount } = renderHook(
+        ({ other }: { other: AnySingleGesture | undefined }) => {
+          const pan = useGesture(SingleGestureName.Pan, {
+            disableReanimated: true,
+            simultaneousWith: other,
+          });
+          const tap = useGesture(SingleGestureName.Tap, {
+            disableReanimated: true,
+          });
+
+          return { pan, composed: useSimultaneousGestures(pan, tap) };
+        },
+        { initialProps: { other: undefined as AnySingleGesture | undefined } }
+      );
+      const { pan, composed } = result.current;
+
+      const other = renderPan({
+        simultaneousWith: kind === 'single' ? pan : composed,
+      }).result.current;
+      const declaredTags =
+        kind === 'single' ? [pan.handlerTag] : [...composed.handlerTags];
+
+      rerender({ other });
+      rerender({ other: undefined });
+
+      expect(other.gestureRelations.simultaneousHandlers).toStrictEqual(
+        declaredTags
+      );
+
+      rerender({ other });
+      unmount();
+
+      expect(other.gestureRelations.simultaneousHandlers).toStrictEqual(
+        declaredTags
+      );
+    }
+  );
+
+  test('does not change the tags of a composed gesture used in simultaneousWith', () => {
+    const pan1 = renderPan().result.current;
+    const pan2 = renderPan().result.current;
+    const composedGesture = renderHook(() =>
+      useSimultaneousGestures(pan1, pan2)
+    ).result.current;
+    const composedTags = [pan1.handlerTag, pan2.handlerTag];
+
+    const pan3 = renderPan({ simultaneousWith: composedGesture }).result
+      .current;
+    const { result, unmount } = renderPan({ simultaneousWith: pan3 });
+
+    expect(composedGesture.handlerTags).toStrictEqual(composedTags);
+    expect(pan3.gestureRelations.simultaneousHandlers).toStrictEqual([
+      ...composedTags,
+      result.current.handlerTag,
+    ]);
+
+    unmount();
+
+    expect(pan3.gestureRelations.simultaneousHandlers).toStrictEqual(
+      composedTags
+    );
+  });
 });
 
 describe('External relations with composed gestures', () => {

@@ -26,7 +26,7 @@ function extractHandlerTags(
     );
   } else {
     otherTags = isComposedGesture(otherHandler)
-      ? otherHandler.handlerTags
+      ? [...otherHandler.handlerTags]
       : [otherHandler.handlerTag];
   }
 
@@ -35,7 +35,7 @@ function extractHandlerTags(
 
 function forEachSimultaneousList(
   otherHandler: Gesture | Gesture[] | undefined,
-  callback: (simultaneousHandlers: number[]) => void
+  callback: (simultaneousHandlers: number[], gesture: Gesture) => void
 ) {
   if (!otherHandler) {
     return;
@@ -45,7 +45,8 @@ function forEachSimultaneousList(
     callback(
       isComposedGesture(gesture)
         ? gesture.externalSimultaneousHandlers
-        : gesture.gestureRelations.simultaneousHandlers
+        : gesture.gestureRelations.simultaneousHandlers,
+      gesture
     );
   };
 
@@ -71,7 +72,16 @@ export function removeSimultaneousWithSymmetric(
   otherHandler: Gesture | Gesture[] | undefined,
   handlerTag: number
 ) {
-  forEachSimultaneousList(otherHandler, (simultaneousHandlers) => {
+  forEachSimultaneousList(otherHandler, (simultaneousHandlers, gesture) => {
+    // The tag is stored once, so keep it if the other gesture declares this
+    // relation in its own config.
+    if (
+      !isComposedGesture(gesture) &&
+      extractHandlerTags(gesture.config.simultaneousWith).includes(handlerTag)
+    ) {
+      return;
+    }
+
     const index = simultaneousHandlers.indexOf(handlerTag);
 
     if (index !== -1) {
