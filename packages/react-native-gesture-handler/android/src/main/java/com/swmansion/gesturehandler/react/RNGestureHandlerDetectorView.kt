@@ -80,16 +80,18 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
         RNGestureHandlerRootView.findGestureHandlerRootView(this)?.onNativeTouchCancelled()
       }
     }
+    val wasTouchClaimPending = isTouchClaimPending
     val isHandled = super.dispatchTouchEvent(event)
     isDispatchingDown = false
-    settleTouchClaim(event)
+    if (isTouchClaimPending) {
+      settleTouchClaim(event)
+    } else if (wasTouchClaimPending && event.actionMasked == MotionEvent.ACTION_MOVE) {
+      attachedPans().forEach { it.onTouchClaimReleased() }
+    }
     return isHandled
   }
 
   private fun settleTouchClaim(event: MotionEvent) {
-    if (!isTouchClaimPending) {
-      return
-    }
     when (event.actionMasked) {
       MotionEvent.ACTION_MOVE -> if (max(abs(event.x - downX), abs(event.y - downY)) > touchSlop) {
         isTouchClaimPending = false
@@ -116,6 +118,11 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
     if (disallowIntercept) {
       cancelAttachedHandlers()
     }
+  }
+
+  private fun attachedPans(): List<PanGestureHandler> {
+    val registry = RNGestureHandlerModule.registries[moduleId] ?: return emptyList()
+    return attachedHandlers.mapNotNull { tag -> registry.getHandler(tag) as? PanGestureHandler }
   }
 
   private fun cancelAttachedHandlers() {
