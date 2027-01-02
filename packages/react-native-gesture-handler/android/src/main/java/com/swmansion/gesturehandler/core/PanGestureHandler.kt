@@ -60,6 +60,11 @@ class PanGestureHandler(context: Context?) : GestureHandler() {
   private var averageTouches = false
   private var activateAfterLongPress = DEFAULT_ACTIVATE_AFTER_LONG_PRESS
   private val activateDelayed = Runnable { activate() }
+
+  // A long press belongs to the child that claimed the touch, same as with the long press gesture.
+  val canWaitForTouchClaim: Boolean
+    get() = activateAfterLongPress <= 0 && !isAwaiting
+
   private val handler = Handler(Looper.getMainLooper())
   var stylusData: StylusData = StylusData()
     private set
@@ -240,7 +245,21 @@ class PanGestureHandler(context: Context?) : GestureHandler() {
     }
   }
 
+  // The MOVE on which the child let go may be the last one before UP.
+  fun onTouchClaimReleased() {
+    if (state == STATE_BEGAN && !shouldFail() && shouldActivate()) {
+      activate()
+      if (isActive) {
+        // `activate` has reset the progress, doing it again on the next MOVE would drop that move.
+        shouldResetProgress = false
+      }
+    }
+  }
+
   override fun activate(force: Boolean) {
+    if (hostDetectorView?.isTouchClaimPending == true) {
+      return
+    }
     // reset starting point if the handler has not yet activated
     if (state != STATE_ACTIVE) {
       resetProgress()
