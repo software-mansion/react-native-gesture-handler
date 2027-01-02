@@ -26,29 +26,28 @@ function extractHandlerTags(
     );
   } else {
     otherTags = isComposedGesture(otherHandler)
-      ? otherHandler.handlerTags
+      ? [...otherHandler.handlerTags]
       : [otherHandler.handlerTag];
   }
 
   return otherTags;
 }
 
-function makeSimultaneousWithSymmetric(
+function forEachSimultaneousList(
   otherHandler: Gesture | Gesture[] | undefined,
-  handlerTag: number
+  callback: (simultaneousHandlers: number[], gesture: Gesture) => void
 ) {
   if (!otherHandler) {
     return;
   }
 
   const processSingleGesture = (gesture: Gesture) => {
-    const simultaneousHandlers = isComposedGesture(gesture)
-      ? gesture.externalSimultaneousHandlers
-      : gesture.gestureRelations.simultaneousHandlers;
-
-    if (!simultaneousHandlers.includes(handlerTag)) {
-      simultaneousHandlers.push(handlerTag);
-    }
+    callback(
+      isComposedGesture(gesture)
+        ? gesture.externalSimultaneousHandlers
+        : gesture.gestureRelations.simultaneousHandlers,
+      gesture
+    );
   };
 
   if (Array.isArray(otherHandler)) {
@@ -56,6 +55,39 @@ function makeSimultaneousWithSymmetric(
   } else {
     processSingleGesture(otherHandler);
   }
+}
+
+export function makeSimultaneousWithSymmetric(
+  otherHandler: Gesture | Gesture[] | undefined,
+  handlerTag: number
+) {
+  forEachSimultaneousList(otherHandler, (simultaneousHandlers) => {
+    if (!simultaneousHandlers.includes(handlerTag)) {
+      simultaneousHandlers.push(handlerTag);
+    }
+  });
+}
+
+export function removeSimultaneousWithSymmetric(
+  otherHandler: Gesture | Gesture[] | undefined,
+  handlerTag: number
+) {
+  forEachSimultaneousList(otherHandler, (simultaneousHandlers, gesture) => {
+    // The tag is stored once, so keep it if the other gesture declares this
+    // relation in its own config.
+    if (
+      !isComposedGesture(gesture) &&
+      extractHandlerTags(gesture.config.simultaneousWith).includes(handlerTag)
+    ) {
+      return;
+    }
+
+    const index = simultaneousHandlers.indexOf(handlerTag);
+
+    if (index !== -1) {
+      simultaneousHandlers.splice(index, 1);
+    }
+  });
 }
 
 export function prepareRelations(

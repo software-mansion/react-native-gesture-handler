@@ -676,6 +676,128 @@ describe('Same-type composition flattening', () => {
   });
 });
 
+describe('External relations cleanup', () => {
+  const renderPan = (config: object = {}) =>
+    renderHook(() =>
+      useGesture(SingleGestureName.Pan, {
+        disableReanimated: true,
+        ...config,
+      })
+    );
+
+  test('removes the tag when the gesture unmounts', () => {
+    const pan1 = renderPan().result.current;
+
+    for (let i = 0; i < 3; i++) {
+      renderPan({ simultaneousWith: pan1 }).unmount();
+    }
+
+    expect(pan1.gestureRelations.simultaneousHandlers).toStrictEqual([]);
+  });
+
+  test('removes the tag from a composed gesture on unmount', () => {
+    const pan1 = renderPan().result.current;
+    const pan2 = renderPan().result.current;
+    const composedGesture = renderHook(() =>
+      useSimultaneousGestures(pan1, pan2)
+    ).result.current;
+
+    renderPan({ simultaneousWith: composedGesture }).unmount();
+
+    expect(composedGesture.externalSimultaneousHandlers).toStrictEqual([]);
+  });
+
+  test('moves the tag when simultaneousWith changes', () => {
+    const pan1 = renderPan().result.current;
+    const pan2 = renderPan().result.current;
+    const { result, rerender } = renderHook(
+      ({ other }: { other: AnySingleGesture[] }) =>
+        useGesture(SingleGestureName.Pan, {
+          disableReanimated: true,
+          simultaneousWith: other,
+        }),
+      { initialProps: { other: [pan1] } }
+    );
+    const tag = result.current.handlerTag;
+
+    rerender({ other: [pan2] });
+
+    expect(pan1.gestureRelations.simultaneousHandlers).toStrictEqual([]);
+    expect(pan2.gestureRelations.simultaneousHandlers).toStrictEqual([tag]);
+
+    // A new array with the same gesture must keep the tag
+    rerender({ other: [pan2] });
+
+    expect(pan2.gestureRelations.simultaneousHandlers).toStrictEqual([tag]);
+  });
+
+  test.each(['single', 'composed'])(
+    'keeps the tag that the other gesture declares itself (%s)',
+    (kind) => {
+      const { result, rerender, unmount } = renderHook(
+        ({ other }: { other: AnySingleGesture | undefined }) => {
+          const pan = useGesture(SingleGestureName.Pan, {
+            disableReanimated: true,
+            simultaneousWith: other,
+          });
+          const tap = useGesture(SingleGestureName.Tap, {
+            disableReanimated: true,
+          });
+
+          return { pan, composed: useSimultaneousGestures(pan, tap) };
+        },
+        { initialProps: { other: undefined as AnySingleGesture | undefined } }
+      );
+      const { pan, composed } = result.current;
+
+      const other = renderPan({
+        simultaneousWith: kind === 'single' ? pan : composed,
+      }).result.current;
+      const declaredTags =
+        kind === 'single' ? [pan.handlerTag] : [...composed.handlerTags];
+
+      rerender({ other });
+      rerender({ other: undefined });
+
+      expect(other.gestureRelations.simultaneousHandlers).toStrictEqual(
+        declaredTags
+      );
+
+      rerender({ other });
+      unmount();
+
+      expect(other.gestureRelations.simultaneousHandlers).toStrictEqual(
+        declaredTags
+      );
+    }
+  );
+
+  test('does not change the tags of a composed gesture used in simultaneousWith', () => {
+    const pan1 = renderPan().result.current;
+    const pan2 = renderPan().result.current;
+    const composedGesture = renderHook(() =>
+      useSimultaneousGestures(pan1, pan2)
+    ).result.current;
+    const composedTags = [pan1.handlerTag, pan2.handlerTag];
+
+    const pan3 = renderPan({ simultaneousWith: composedGesture }).result
+      .current;
+    const { result, unmount } = renderPan({ simultaneousWith: pan3 });
+
+    expect(composedGesture.handlerTags).toStrictEqual(composedTags);
+    expect(pan3.gestureRelations.simultaneousHandlers).toStrictEqual([
+      ...composedTags,
+      result.current.handlerTag,
+    ]);
+
+    unmount();
+
+    expect(pan3.gestureRelations.simultaneousHandlers).toStrictEqual(
+      composedTags
+    );
+  });
+});
+
 describe('External relations with composed gestures', () => {
   test('Case 1', () => {
     const pan1 = renderHook(() =>

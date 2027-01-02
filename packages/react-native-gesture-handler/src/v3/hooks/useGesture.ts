@@ -19,8 +19,10 @@ import type {
 import { useGestureCallbacks } from './useGestureCallbacks';
 import {
   bindSharedValues,
+  makeSimultaneousWithSymmetric,
   prepareConfigForNativeSide,
   prepareRelations,
+  removeSimultaneousWithSymmetric,
   unbindSharedValues,
 } from './utils';
 
@@ -93,6 +95,17 @@ export function useGesture<
     animatedEventHandler,
     gestureRelations,
   ]);
+
+  // `prepareRelations` adds this tag to the other gestures during render, so
+  // that it's there when detectors read the relations. Remove it on unmount or
+  // when `simultaneousWith` changes, and add it back for the new value.
+  useEffect(() => {
+    makeSimultaneousWithSymmetric(config.simultaneousWith, handlerTag);
+
+    return () => {
+      removeSimultaneousWithSymmetric(config.simultaneousWith, handlerTag);
+    };
+  }, [handlerTag, config.simultaneousWith]);
 
   useEffect(() => {
     NativeProxy.createGestureHandler(type, handlerTag, {});
