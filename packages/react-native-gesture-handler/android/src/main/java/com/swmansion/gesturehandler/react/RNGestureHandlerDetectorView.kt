@@ -31,6 +31,11 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
   // intercepting ancestor reuses the intercepted event, so it matches that event's time.
   private var lastNativeCancelTime = -1L
 
+  // A child that claims the touch on DOWN may not know yet whether it needs it. ReactEditText always
+  // claims it, and lets go on the first MOVE when its text has nowhere to scroll.
+  private var isDispatchingDown = false
+  private var isClaimedOnDown = false
+
   data class VirtualChildren(val handlerTags: List<Int>, val viewTag: Int)
 
   fun setHandlerTags(handlerTags: ReadableArray?) {
@@ -55,13 +60,23 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
 
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
     when (event.actionMasked) {
-      MotionEvent.ACTION_DOWN -> lastNativeDownTime = event.downTime
+      MotionEvent.ACTION_DOWN -> {
+        lastNativeDownTime = event.downTime
+        isClaimedOnDown = false
+        isDispatchingDown = true
+      }
       MotionEvent.ACTION_CANCEL -> {
         lastNativeCancelTime = event.eventTime
         RNGestureHandlerRootView.findGestureHandlerRootView(this)?.onNativeTouchCancelled()
       }
     }
-    return super.dispatchTouchEvent(event)
+    val isHandled = super.dispatchTouchEvent(event)
+    isDispatchingDown = false
+    if (event.actionMasked == MotionEvent.ACTION_MOVE && isClaimedOnDown) {
+      isClaimedOnDown = false
+      cancelAttachedHandlers()
+    }
+    return isHandled
   }
 
   fun shouldCancelOnNativeTouchCancel(eventTime: Long) = lastNativeCancelTime == eventTime
@@ -78,9 +93,17 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
   override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
     super.requestDisallowInterceptTouchEvent(disallowIntercept)
     if (!disallowIntercept) {
+      isClaimedOnDown = false
       return
     }
+    if (isDispatchingDown) {
+      isClaimedOnDown = true
+      return
+    }
+    cancelAttachedHandlers()
+  }
 
+  private fun cancelAttachedHandlers() {
     val orchestrator = RNGestureHandlerRootView.findGestureHandlerRootView(this)?.orchestrator ?: return
 
     if (!orchestrator.isHandlingTouch) {
