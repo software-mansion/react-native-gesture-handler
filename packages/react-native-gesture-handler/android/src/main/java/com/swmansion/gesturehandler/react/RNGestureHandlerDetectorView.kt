@@ -86,7 +86,7 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
     if (isTouchClaimPending) {
       settleTouchClaim(event)
     } else if (wasTouchClaimPending && event.actionMasked == MotionEvent.ACTION_MOVE) {
-      attachedPans().forEach { it.onTouchClaimReleased() }
+      getHandlers().filterIsInstance<PanGestureHandler>().forEach { it.onTouchClaimReleased() }
     }
     return isHandled
   }
@@ -120,22 +120,21 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
     }
   }
 
-  private fun attachedPans(): List<PanGestureHandler> {
+  private fun getHandlers(): List<GestureHandler> {
     val registry = RNGestureHandlerModule.registries[moduleId] ?: return emptyList()
-    return attachedHandlers.mapNotNull { tag -> registry.getHandler(tag) as? PanGestureHandler }
+    return attachedHandlers.mapNotNull { registry.getHandler(it) }
   }
 
   private fun cancelAttachedHandlers() {
     val orchestrator = RNGestureHandlerRootView.findGestureHandlerRootView(this)?.orchestrator ?: return
 
     if (!orchestrator.isHandlingTouch) {
-      val registry = RNGestureHandlerModule.registries[moduleId] ?: return
-      for (tag in attachedHandlers) {
-        val handler = registry.getHandler(tag)?.takeIf { it.view != null } ?: continue
-        if (isTouchClaimPending && handler is PanGestureHandler && handler.canWaitForTouchClaim) {
-          continue
+      // Awaiting handlers go first, cancelling the handler they wait for would activate them.
+      for (handler in getHandlers().sortedByDescending { it.isAwaiting }) {
+        val canWait = isTouchClaimPending && handler is PanGestureHandler && handler.canWaitForTouchClaim
+        if (handler.view != null && !canWait) {
+          handler.cancel()
         }
-        handler.cancel()
       }
     }
   }

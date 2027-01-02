@@ -63,7 +63,7 @@ class PanGestureHandler(context: Context?) : GestureHandler() {
 
   // A long press belongs to the child that claimed the touch, same as with the long press gesture.
   val canWaitForTouchClaim: Boolean
-    get() = activateAfterLongPress <= 0
+    get() = activateAfterLongPress <= 0 && !isAwaiting
 
   private val handler = Handler(Looper.getMainLooper())
   var stylusData: StylusData = StylusData()
