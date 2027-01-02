@@ -249,6 +249,10 @@ class PanGestureHandler(context: Context?) : GestureHandler() {
   fun onTouchClaimReleased() {
     if (state == STATE_BEGAN && !shouldFail() && shouldActivate()) {
       activate()
+      if (isActive) {
+        // `activate` has reset the progress, doing it again on the next MOVE would drop that move.
+        shouldResetProgress = false
+      }
     }
   }
 
