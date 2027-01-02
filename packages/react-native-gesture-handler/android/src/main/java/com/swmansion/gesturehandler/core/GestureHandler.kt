@@ -110,7 +110,8 @@ open class GestureHandler {
   var lastAbsolutePositionY = 0f
     private set
 
-  private var manualActivation = false
+  protected var manualActivation = false
+    private set
 
   private var lastEventOffsetX = 0f
   private var lastEventOffsetY = 0f
