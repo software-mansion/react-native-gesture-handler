@@ -3,6 +3,7 @@ package com.swmansion.gesturehandler.react
 import android.content.Context
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.uimanager.ThemedReactContext
 import com.facebook.react.uimanager.UIManagerHelper
@@ -10,7 +11,10 @@ import com.facebook.react.uimanager.events.Event
 import com.facebook.react.views.swiperefresh.ReactSwipeRefreshLayout
 import com.facebook.react.views.view.ReactViewGroup
 import com.swmansion.gesturehandler.core.GestureHandler
+import com.swmansion.gesturehandler.core.PanGestureHandler
 import com.swmansion.gesturehandler.react.RNGestureHandlerRootView
+import kotlin.math.abs
+import kotlin.math.max
 
 class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
   private val reactContext: ThemedReactContext
@@ -31,10 +35,14 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
   // intercepting ancestor reuses the intercepted event, so it matches that event's time.
   private var lastNativeCancelTime = -1L
 
-  // A child that claims the touch on DOWN may not know yet whether it needs it. ReactEditText always
-  // claims it, and lets go on the first MOVE when its text has nowhere to scroll.
+  // A child can claim the touch on DOWN before it knows whether it needs it. `ReactEditText` always
+  // does, and lets go by the time the finger passes the touch slop if it has nothing to scroll.
+  var isTouchClaimPending = false
+    private set
   private var isDispatchingDown = false
-  private var isClaimedOnDown = false
+  private var downX = 0f
+  private var downY = 0f
+  private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
   data class VirtualChildren(val handlerTags: List<Int>, val viewTag: Int)
 
@@ -62,8 +70,10 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         lastNativeDownTime = event.downTime
-        isClaimedOnDown = false
+        isTouchClaimPending = false
         isDispatchingDown = true
+        downX = event.x
+        downY = event.y
       }
       MotionEvent.ACTION_CANCEL -> {
         lastNativeCancelTime = event.eventTime
@@ -72,11 +82,21 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
     }
     val isHandled = super.dispatchTouchEvent(event)
     isDispatchingDown = false
-    if (event.actionMasked == MotionEvent.ACTION_MOVE && isClaimedOnDown) {
-      isClaimedOnDown = false
-      cancelAttachedHandlers()
-    }
+    settleTouchClaim(event)
     return isHandled
+  }
+
+  private fun settleTouchClaim(event: MotionEvent) {
+    if (!isTouchClaimPending) {
+      return
+    }
+    when (event.actionMasked) {
+      MotionEvent.ACTION_MOVE -> if (max(abs(event.x - downX), abs(event.y - downY)) > touchSlop) {
+        isTouchClaimPending = false
+        cancelAttachedHandlers()
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> isTouchClaimPending = false
+    }
   }
 
   fun shouldCancelOnNativeTouchCancel(eventTime: Long) = lastNativeCancelTime == eventTime
@@ -92,15 +112,10 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
 
   override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
     super.requestDisallowInterceptTouchEvent(disallowIntercept)
-    if (!disallowIntercept) {
-      isClaimedOnDown = false
-      return
+    isTouchClaimPending = disallowIntercept && isDispatchingDown
+    if (disallowIntercept) {
+      cancelAttachedHandlers()
     }
-    if (isDispatchingDown) {
-      isClaimedOnDown = true
-      return
-    }
-    cancelAttachedHandlers()
   }
 
   private fun cancelAttachedHandlers() {
@@ -109,7 +124,11 @@ class RNGestureHandlerDetectorView(context: Context) : ReactViewGroup(context) {
     if (!orchestrator.isHandlingTouch) {
       val registry = RNGestureHandlerModule.registries[moduleId] ?: return
       for (tag in attachedHandlers) {
-        registry.getHandler(tag)?.takeIf { it.view != null }?.cancel()
+        val handler = registry.getHandler(tag)?.takeIf { it.view != null } ?: continue
+        if (isTouchClaimPending && handler is PanGestureHandler && handler.canWaitForTouchClaim) {
+          continue
+        }
+        handler.cancel()
       }
     }
   }

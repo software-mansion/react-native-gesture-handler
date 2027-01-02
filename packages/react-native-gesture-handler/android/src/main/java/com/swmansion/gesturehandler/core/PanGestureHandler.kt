@@ -60,6 +60,11 @@ class PanGestureHandler(context: Context?) : GestureHandler() {
   private var averageTouches = false
   private var activateAfterLongPress = DEFAULT_ACTIVATE_AFTER_LONG_PRESS
   private val activateDelayed = Runnable { activate() }
+
+  // The delayed activation doesn't depend on a MOVE, so it can't be held back until the child decides.
+  val canWaitForTouchClaim: Boolean
+    get() = activateAfterLongPress <= 0
+
   private val handler = Handler(Looper.getMainLooper())
   var stylusData: StylusData = StylusData()
     private set
@@ -234,7 +239,7 @@ class PanGestureHandler(context: Context?) : GestureHandler() {
     } else if (state == STATE_BEGAN) {
       if (shouldFail()) {
         fail()
-      } else if (shouldActivate()) {
+      } else if (hostDetectorView?.isTouchClaimPending != true && shouldActivate()) {
         activate()
       }
     }
